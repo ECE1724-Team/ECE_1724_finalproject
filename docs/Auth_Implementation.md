@@ -62,6 +62,25 @@ Better Auth reports every endpoint error, including expected 4xx answers such as
 
 Cookie caching is disabled. Session reads used by business authorization bypass cached data and do not refresh the Session. The regular get-session HTTP endpoint retains the library's refresh behavior and cookie handling. Revoked Session rows cannot be recreated by a stale cookie. Never cache the trusted user context across requests.
 
+<a id="social-sign-in"></a>
+
+## Social sign-in (Google, GitHub)
+
+Optional, added 2026-11-30. A provider is enabled only when both `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (or the `GITHUB_` pair) are set; a single value is a `ConfigurationError` that never prints the secret. Provider options are built in `src/modules/auth/social.ts` with default scopes (Google `openid email profile`, GitHub `read:user user:email`).
+
+| Rule | Implementation |
+|---|---|
+| Exposed routes | `POST /api/auth/sign-in/social` and `GET /api/auth/callback/{google,github}` only. No form-post callback, no `link-social` or `unlink-account` |
+| Landing pages | `callbackURL` and `errorCallbackURL` are required, absolute and on `AUTH_TRUSTED_ORIGINS`; `newUserCallbackURL` must be trusted too. Errors redirect to `errorCallbackURL?error=<code>` |
+| Client limits | A request carrying `scopes` or `idToken` is rejected (400); Google ID-token sign-in is disabled |
+| Verified email only | Google: `email_verified === true` in the ID token. GitHub: the primary email from `/user/emails`, only if verified; the public profile email is ignored. Otherwise the user info is withheld, nothing is written and the error is `unable_to_get_user_info`. A database-hook rejection would mark the shared request transaction failed and turn the redirect into a 500 |
+| Account linking | Only when the provider email **and** the existing local account are verified (`requireLocalEmailVerified`, no trusted providers, no different emails). An unverified local registration is never joined: `account_not_linked` |
+| Returning users | Matched by the provider's stable ID (Google `sub`, GitHub user ID), so a changed provider email still signs into the same user |
+| Tokens | Stored encrypted (`encryptOAuthTokens`); not used after sign-in |
+| Provider waits | The code exchange runs inside the request transaction. The callback sets `SET LOCAL idle_in_transaction_session_timeout` (20 s); a hung provider makes PostgreSQL end the transaction, the request fails and writes nothing. GitHub API calls time out after 10 s. `Database` keeps an `error` listener on its checked-out client so a dropped connection cannot crash the process |
+
+Redirect URIs to register (`BETTER_AUTH_URL` + path): `…/api/auth/callback/google` (Google Cloud "Web application" OAuth client) and `…/api/auth/callback/github` (GitHub OAuth App; one callback URL per app, so use separate development and production apps).
+
 ## Code map
 
 | File | Responsibility |
@@ -74,6 +93,7 @@ Cookie caching is disabled. Session reads used by business authorization bypass 
 | `src/modules/auth/outbox.ts` | After-commit email queue: concurrency limit, drain, separate failure codes |
 | `src/modules/auth/credentials.ts` | SQL for user locks, email limits, credential sequence/activation/latest checks |
 | `src/modules/auth/pg-adapter.ts`, `rate-limit.ts` | PostgreSQL adapter for Better Auth; native rate-limit storage |
+| `src/modules/auth/social.ts` | Google/GitHub provider options, verified-email selection, provider timeouts |
 | `src/modules/auth/errors.ts`, `constants.ts`, `schema.ts` | Error and report codes; `/api/auth`, the 900-second lifetime, the client-IP header; startup schema check |
 | `src/http/authorization.ts`, `src/http/origin.ts` | `requireVerifiedUser`, `requireAuthContext`, `getAuthContext`, `requireOwnedResource`; the shared CSRF origin rule |
 

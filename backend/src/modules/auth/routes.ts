@@ -1,4 +1,5 @@
 import { AUTH_BASE_PATH } from "./constants.js";
+import { SOCIAL_PROVIDER_IDS } from "./social.js";
 
 type Method = "GET" | "POST";
 
@@ -9,6 +10,7 @@ type Method = "GET" | "POST";
 const EXPOSED_ROUTES: ReadonlyMap<string, Method> = new Map<string, Method>([
   ["/sign-up/email", "POST"],
   ["/sign-in/email", "POST"],
+  ["/sign-in/social", "POST"],  // starts Google/GitHub sign-in; answers the provider URL
   ["/sign-out", "POST"],
   ["/get-session", "GET"],
   ["/send-verification-email", "POST"],
@@ -24,6 +26,13 @@ const EXPOSED_ROUTES: ReadonlyMap<string, Method> = new Map<string, Method>([
 
 /** The emailed reset link, `GET /reset-password/{token}`. */
 const RESET_LINK = /^\/reset-password\/[^/]+$/;
+
+/** Where Google/GitHub send the browser back, `GET /callback/{provider}` (no POST form_post). */
+const OAUTH_CALLBACK = new RegExp(`^/callback/(?:${SOCIAL_PROVIDER_IDS.join("|")})$`);
+
+export function isOAuthCallback(path: string): boolean {
+  return OAUTH_CALLBACK.test(path);
+}
 
 /** Account endpoints that need a current, verified Session (checked again under the user lock). */
 export const SESSION_ROUTES: ReadonlySet<string> = new Set(["/change-password", "/update-user", "/list-sessions", "/revoke-session"]);
@@ -43,6 +52,6 @@ export function isResetLink(path: string): boolean {
 export function resolveAuthRoute(pathname: string): { path: string; method: Method } | null {
   if (!pathname.startsWith(`${AUTH_BASE_PATH}/`)) return null;
   const path = pathname.slice(AUTH_BASE_PATH.length);
-  const method = isResetLink(path) ? "GET" : EXPOSED_ROUTES.get(path);
+  const method = isResetLink(path) || isOAuthCallback(path) ? "GET" : EXPOSED_ROUTES.get(path);
   return method ? { path, method } : null;
 }

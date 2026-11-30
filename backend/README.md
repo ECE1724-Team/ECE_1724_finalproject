@@ -125,6 +125,20 @@ schema: [Database Design Appendices D–F](../docs/Database_Design.md#shared-ide
   latest link per user and purpose works; 60 s cooldown and at most 5 emails per 15 min per
   recipient and purpose; a replacement link becomes active only after SMTP accepts it.
 - Production requires HTTPS origins. Set `TRUST_PROXY_HOPS` only for a known reverse-proxy chain.
+- **Social sign-in (Google, GitHub)** is optional: a provider is on when both
+  `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set (one alone fails startup).
+  - Flow: the frontend calls `POST /api/auth/sign-in/social` with
+    `{ provider, callbackURL, errorCallbackURL }`, both absolute URLs on a trusted origin. It
+    answers `{ url, redirect: true }`; the browser goes to `url`. The provider returns it to
+    `GET /api/auth/callback/<provider>`, which signs the user in and redirects to `callbackURL`,
+    or to `errorCallbackURL?error=<code>`.
+  - Only a provider-verified email is accepted (GitHub: the verified **primary** email). If there
+    is none, nothing is written and the error is `unable_to_get_user_info`.
+  - An existing user is joined only when both emails are verified; otherwise the error is
+    `account_not_linked`. A client may not add `scopes` or send an `idToken`.
+  - Provider tokens are encrypted at rest. The callback transaction ends if it is idle for 20 s
+    while waiting on the provider, and GitHub API calls time out after 10 s.
+  - Redirect URIs to register and the full rules: [Auth_Implementation.md](../docs/Auth_Implementation.md#social-sign-in).
 
 <a id="checks"></a>
 

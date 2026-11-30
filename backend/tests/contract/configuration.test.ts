@@ -29,6 +29,26 @@ test("configuration reflects the user's confirmed session and email limits", () 
   assert.equal(loadEnvironment({ ...base, SMTP_USER: "smtp-user", SMTP_PASSWORD: "  private-password  " }).smtp.password, "  private-password  ");
 });
 
+test("social sign-in providers are on only with both client ID and secret, never echoed", () => {
+  assert.deepEqual(loadEnvironment(base).auth.socialProviders, {}, "nothing configured: social sign-in is off");
+  assert.deepEqual(loadEnvironment({ ...base, GOOGLE_CLIENT_ID: " ", GOOGLE_CLIENT_SECRET: "" }).auth.socialProviders, {});
+  assert.deepEqual(loadEnvironment({
+    ...base, GOOGLE_CLIENT_ID: " google-id ", GOOGLE_CLIENT_SECRET: "google-secret", GITHUB_CLIENT_ID: "github-id", GITHUB_CLIENT_SECRET: "github-secret",
+  }).auth.socialProviders, {
+    google: { clientId: "google-id", clientSecret: "google-secret" },
+    github: { clientId: "github-id", clientSecret: "github-secret" },
+  });
+  for (const [env, name] of [
+    [{ GOOGLE_CLIENT_ID: "google-id" }, "GOOGLE"],
+    [{ GITHUB_CLIENT_SECRET: "private-github-secret" }, "GITHUB"],
+  ] as const) {
+    assert.throws(() => loadEnvironment({ ...base, ...env }), (error: unknown) =>
+      error instanceof ConfigurationError
+      && error.message === `${name}_CLIENT_ID and ${name}_CLIENT_SECRET must be provided together`
+      && !error.message.includes("private-github-secret"));
+  }
+});
+
 test("production requires HTTPS and a private secret without exposing values", () => {
   assert.throws(() => loadEnvironment({ ...base, NODE_ENV: "production" }), /HTTPS/);
   assert.throws(() => loadEnvironment({ ...base, BETTER_AUTH_SECRET: "replace-with-a-secret" }), /private random/);

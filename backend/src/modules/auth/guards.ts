@@ -56,6 +56,23 @@ export function createBeforeHook({ config, credentials, readSession, clock }: Gu
     if (typeof email === "string") await credentials.lockUserByEmail(email);
   }
 
+  /**
+   * sign-in/social. Both landing pages must be named, absolute and trusted (checked above): the
+   * provider returns the browser to this backend, so a missing one would leave the user on the
+   * API's own origin. A client may not widen the scopes or submit an ID token directly.
+   */
+  function guardSocialSignIn(body: Record<string, unknown>): void {
+    for (const key of ["callbackURL", "errorCallbackURL"] as const) {
+      const value = body[key];
+      if (typeof value !== "string" || !/^https?:\/\//.test(value)) {
+        throw new AuthFailure(400, "VALIDATION_ERROR", `${key} must be an absolute URL on a trusted origin`);
+      }
+    }
+    for (const key of ["scopes", "idToken"] as const) {
+      if (body[key] !== undefined) throw new AuthFailure(400, "VALIDATION_ERROR", `${key} is not accepted`);
+    }
+  }
+
   /** change-password, update-user, list-sessions, revoke-session. */
   async function guardSessionRoute(headers: Headers): Promise<void> {
     const session = await readSession(headers);
@@ -114,10 +131,13 @@ export function createBeforeHook({ config, credentials, readSession, clock }: Gu
 
   async function guard(request: HookRequest): Promise<string | undefined> {
     const { path, body, query } = request;
-    for (const value of [body.callbackURL, body.redirectTo, query.callbackURL]) validateCallback(value, config.trustedOrigins);
+    for (const value of [body.callbackURL, body.redirectTo, body.errorCallbackURL, body.newUserCallbackURL, query.callbackURL]) {
+      validateCallback(value, config.trustedOrigins);
+    }
     const purpose = EMAIL_ROUTES.get(path);
     if (purpose) await guardEmailRequest(body.email, purpose);
     else if (path === "/sign-in/email") await guardSignIn(body.email);
+    else if (path === "/sign-in/social") guardSocialSignIn(body);
     else if (SESSION_ROUTES.has(path)) await guardSessionRoute(request.headers);
     else if (path === "/verify-email") { if (typeof query.token === "string") await guardVerifyEmail(query.token); }
     else if (path === "/reset-password" || isResetLink(path)) return guardResetPassword(request);

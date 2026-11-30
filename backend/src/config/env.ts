@@ -2,6 +2,7 @@ import { readDatabaseUrl } from "../db/database-url.mjs";
 import type { SmtpEmailConfig } from "../integrations/email/types.js";
 import type { R2Config } from "../integrations/object-storage/r2.js";
 import { DEFAULT_HISTORY_LIMITS, type HistoryLimits } from "../modules/ai/context/history.js";
+import { SOCIAL_PROVIDER_IDS, type SocialProvidersConfig } from "../modules/auth/social.js";
 import { ConfigurationError } from "./errors.js";
 
 export interface AuthConfig {
@@ -14,6 +15,8 @@ export interface AuthConfig {
   emailMaxPerWindow: number;
   secureCookies: boolean;
   cookieSameSite: "lax" | "strict" | "none";
+  /** Google/GitHub sign-in; a provider is listed only when its ID and secret are both set. */
+  socialProviders?: SocialProvidersConfig;
 }
 
 export interface Environment {
@@ -29,6 +32,21 @@ export interface Environment {
 }
 
 const R2_SETTINGS = ["R2_ENDPOINT", "R2_BUCKET_NAME", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"] as const;
+
+/** GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET and GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET: both or neither. */
+function readSocialProviders(env: NodeJS.ProcessEnv): SocialProvidersConfig {
+  const providers: SocialProvidersConfig = {};
+  for (const id of SOCIAL_PROVIDER_IDS) {
+    const prefix = id.toUpperCase();
+    const clientId = env[`${prefix}_CLIENT_ID`]?.trim() ?? "";
+    const clientSecret = env[`${prefix}_CLIENT_SECRET`]?.trim() ?? "";
+    if (Boolean(clientId) !== Boolean(clientSecret)) {
+      throw new ConfigurationError(`${prefix}_CLIENT_ID and ${prefix}_CLIENT_SECRET must be provided together`);
+    }
+    if (clientId) providers[id] = { clientId, clientSecret };
+  }
+  return providers;
+}
 
 function integer(value: string | undefined, fallback: number, label: string, min = 1): number {
   const result = value === undefined || value === "" ? fallback : Number(value);
@@ -83,6 +101,7 @@ export function loadEnvironment(env: NodeJS.ProcessEnv = process.env): Environme
       emailMaxPerWindow: integer(env.AUTH_EMAIL_MAX_PER_WINDOW, 5, "AUTH_EMAIL_MAX_PER_WINDOW"),
       secureCookies,
       cookieSameSite: cookieSameSite as AuthConfig["cookieSameSite"],
+      socialProviders: readSocialProviders(env),
     },
     smtp: {
       host: required(env, "SMTP_HOST"),
