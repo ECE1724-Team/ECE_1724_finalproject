@@ -12,7 +12,8 @@ import { createIssuance } from "./issuance.js";
 import { buildBetterAuthOptions } from "./options.js";
 import { createEmailOutbox } from "./outbox.js";
 import { createRequestScopes } from "./request-scope.js";
-import { resolveAuthRoute } from "./routes.js";
+import { isOAuthCallback, resolveAuthRoute } from "./routes.js";
+import { OAUTH_CALLBACK_IDLE_TIMEOUT_MS } from "./social.js";
 import type { AuthenticatedSession, SessionReader } from "./types.js";
 
 export interface Authentication extends SessionReader {
@@ -37,6 +38,8 @@ export interface AuthenticationOptions {
   reportError?: (code: AuthReportCode) => void;
   /** Test isolation; the application entry point always leaves this enabled. */
   nativeRateLimitEnabled?: boolean;
+  /** Tests only: a shorter idle limit for the OAuth callback transaction. */
+  oauthCallbackIdleTimeoutMs?: number;
 }
 
 /** A Better Auth answer that must not be committed (4xx/5xx): roll back, then send it. */
@@ -47,6 +50,8 @@ class RejectedResponse extends Error {
 export function createAuthentication(options: AuthenticationOptions): Authentication {
   const { database, config, emailSender } = options;
   const clock = options.clock ?? (() => new Date());
+  const callbackIdleTimeoutMs = options.oauthCallbackIdleTimeoutMs ?? OAUTH_CALLBACK_IDLE_TIMEOUT_MS;
+  if (!Number.isSafeInteger(callbackIdleTimeoutMs) || callbackIdleTimeoutMs < 1) throw new Error("OAuth callback idle timeout must be a positive integer");
   const report = options.reportError ?? ((code: AuthReportCode) => console.error("Authentication failure:", code));
   const scopes = createRequestScopes();
   const credentials = new CredentialStore(database, config, clock);
@@ -88,6 +93,12 @@ export function createAuthentication(options: AuthenticationOptions): Authentica
         // One transaction for the project checks and every Better Auth write; Better Auth's own
         // origin/CSRF/rate checks still run inside its handler. Only a 2xx/3xx answer commits.
         const response = await database.transaction(async () => {
+          // The OAuth callback waits on the provider (code exchange) inside this transaction.
+          // If that call hangs, PostgreSQL ends the idle transaction and frees the connection;
+          // the request then fails and writes nothing.
+          if (isOAuthCallback(route.path)) {
+            await database.query(`SET LOCAL idle_in_transaction_session_timeout = ${callbackIdleTimeoutMs}`);
+          }
           const result = await native.handler(request);
           if (scope.issuanceError) throw scope.issuanceError;
           if (result.status >= 500) throw new RejectedResponse(authErrorResponse(unexpectedFailure(scope.internalError).failure));

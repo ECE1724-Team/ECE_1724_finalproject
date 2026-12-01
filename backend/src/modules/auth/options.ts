@@ -8,6 +8,7 @@ import type { createBeforeHook } from "./guards.js";
 import type { createIssuance } from "./issuance.js";
 import { createPostgresAuthAdapter } from "./pg-adapter.js";
 import { createRateLimitStorage } from "./rate-limit.js";
+import { buildSocialProviders } from "./social.js";
 
 export interface NativeOptionsInput {
   config: AuthConfig;
@@ -34,7 +35,21 @@ export function buildBetterAuthOptions(input: NativeOptionsInput): BetterAuthOpt
     trustedOrigins: config.trustedOrigins,
     database: createPostgresAuthAdapter(database),
     user: { modelName: "auth_user" },
-    account: { modelName: "auth_account" },
+    account: {
+      modelName: "auth_account",
+      // Social sign-in may join an existing user only when BOTH emails are verified: the
+      // provider's (no provider is trusted by name) and the local account's. This blocks taking
+      // over an account someone registered with a victim's address but never verified.
+      accountLinking: {
+        enabled: true,
+        trustedProviders: [],
+        requireLocalEmailVerified: true,
+        allowDifferentEmails: false,
+      },
+      // Provider tokens are not used after sign-in; keep them encrypted at rest.
+      encryptOAuthTokens: true,
+    },
+    socialProviders: buildSocialProviders(config.socialProviders),
     verification: { modelName: "auth_verification" },
     session: {
       modelName: "auth_session",

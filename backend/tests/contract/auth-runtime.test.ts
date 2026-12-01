@@ -48,6 +48,8 @@ function clientFailingWith(error: Error): Partial<Pool> {
       throw error;
     },
     release() {},
+    on() {},
+    removeListener() {},
   } as unknown as PoolClient;
   return { connect: async () => client } as Partial<Pool>;
 }
@@ -88,6 +90,13 @@ test("only the documented auth endpoints are exposed, each with one method", () 
   assert.deepEqual(resolveAuthRoute("/api/auth/reset-password/abc"), { path: "/reset-password/abc", method: "GET" });
   assert.equal(resolveAuthRoute("/api/auth/reset-password/a/b"), null);
   assert.equal(resolveAuthRoute("/api/auth/delete-user"), null);
+  // Social sign-in: the start endpoint and the two providers' GET callbacks only.
+  assert.deepEqual(resolveAuthRoute("/api/auth/sign-in/social"), { path: "/sign-in/social", method: "POST" });
+  assert.deepEqual(resolveAuthRoute("/api/auth/callback/google"), { path: "/callback/google", method: "GET" });
+  assert.deepEqual(resolveAuthRoute("/api/auth/callback/github"), { path: "/callback/github", method: "GET" });
+  for (const path of ["/api/auth/callback/apple", "/api/auth/callback/google/x", "/api/auth/callback/", "/api/auth/link-social", "/api/auth/unlink-account"]) {
+    assert.equal(resolveAuthRoute(path), null, path);
+  }
   assert.equal(resolveAuthRoute("/api/authx/sign-in/email"), null);
 });
 

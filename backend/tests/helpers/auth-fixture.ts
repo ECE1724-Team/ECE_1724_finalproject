@@ -41,6 +41,7 @@ export interface AuthRequestOptions {
 export interface AuthFixtureOptions {
   config?: Partial<AuthConfig>;
   nativeRateLimitEnabled?: boolean;
+  oauthCallbackIdleTimeoutMs?: number;
 }
 
 export interface AuthFixture {
@@ -171,6 +172,7 @@ export async function createAuthFixture(options: AuthFixtureOptions = {}): Promi
       config,
       emailSender,
       nativeRateLimitEnabled: options.nativeRateLimitEnabled ?? false,
+      ...(options.oauthCallbackIdleTimeoutMs === undefined ? {} : { oauthCallbackIdleTimeoutMs: options.oauthCallbackIdleTimeoutMs }),
       clock: () => new Date(now),
       reportError: (code) => { errors.push(code); },
     });

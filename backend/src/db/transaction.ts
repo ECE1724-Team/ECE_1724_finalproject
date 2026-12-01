@@ -93,6 +93,16 @@ export class Database {
     const context: TransactionContext = { client, closed: false, failed: false };
     let begun = false;
     let releaseError: Error | undefined;
+    // pg-pool removes its own error listener while a client is checked out. If PostgreSQL ends
+    // the connection meanwhile (a restart, or the OAuth callback's idle timeout), the client
+    // emits 'error', and an unhandled 'error' event would crash the process. Record it as this
+    // transaction's failure instead, and discard the connection on release.
+    const onConnectionError = (error: Error) => {
+      context.failed = true;
+      context.failure ??= error;
+      releaseError ??= error;
+    };
+    client.on("error", onConnectionError);
     try {
       await client.query("BEGIN");
       begun = true;
@@ -123,6 +133,7 @@ export class Database {
       throw error;
     } finally {
       context.closed = true;
+      client.removeListener("error", onConnectionError);
       client.release(releaseError);
     }
   }

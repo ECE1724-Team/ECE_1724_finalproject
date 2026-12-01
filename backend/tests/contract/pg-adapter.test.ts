@@ -17,6 +17,9 @@ function fakePool() {
       return { command: text, rowCount: 0, rows: [], fields: [], oid: 0 };
     },
     release() { releases += 1; },
+    // A real pg client is an EventEmitter; Database listens for connection errors.
+    on() {},
+    removeListener() {},
   } as unknown as PoolClient;
   const pool = {
     async connect() { connections += 1; return client; },
