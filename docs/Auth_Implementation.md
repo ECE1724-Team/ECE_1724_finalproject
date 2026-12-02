@@ -28,6 +28,11 @@ The auth migrations precede business FKs in the shared `node-pg-migrate` history
 
 The project exposes the documented `/api/auth` signup, signin, signout, get-session, verification send/callback, reset request/callback/submission, password change, profile update, Session list and single-Session revocation routes. Other library endpoints are not exposed implicitly. The optional Bearer plugin is not enabled; browser clients use cookies.
 
+`GET /api/v1/account/password-status` requires a verified session and returns
+`{ "hasPassword": boolean }` for that session's user only. It reports whether a nonempty
+credential password exists, without returning the password or provider tokens, and uses
+`Cache-Control: no-store`. The account page uses it to hide password changes for social-only users.
+
 Mount the project auth handler before `express.json()` so the library receives the original stream. Origin/CSRF checks stay enabled, and provided origins/callbacks must match the configured trust boundary. Unsafe `/api/v1` requests (anything but GET/HEAD/OPTIONS) must carry a trusted `Origin`, or, without one, must not be marked `Sec-Fetch-Site: cross-site`. The Express integration overwrites the internal client-IP header from its configured proxy-aware address; callers cannot supply that identity themselves. CORS permits only exact configured origins with credentials.
 
 Registration returns `token: null` without a login Session. Correct passwords do not let unverified users sign in. First successful verification persists the verified state and establishes a Session; the frontend then reads get-session. JSON verification may still return `user: null`. Trusted callbacks retain the documented redirects; untrusted callbacks are rejected without redirecting to them.

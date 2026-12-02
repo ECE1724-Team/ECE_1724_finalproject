@@ -4,6 +4,7 @@ type AuthSession = {
   user: {
     id: string
     email: string
+    name?: string
   }
   session: {
     id: string
@@ -20,6 +21,7 @@ function isAuthSession(value: unknown): value is AuthSession {
     isRecord(value.user) &&
     typeof value.user.id === "string" &&
     typeof value.user.email === "string" &&
+    (value.user.name === undefined || typeof value.user.name === "string") &&
     isRecord(value.session) &&
     typeof value.session.id === "string"
   )
@@ -60,6 +62,41 @@ export async function signIn(email: string, password: string): Promise<void> {
   if (!session) {
     throw new Error("Sign-in completed, but no active session was found.")
   }
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const response = await fetch("/api/auth/change-password", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+
+  if (!response.ok) {
+    const error = await responseError(response, "Unable to change password.")
+    if (error.message === "Server Error 400: Invalid password") {
+      throw new Error("Server Error 400: Incorrect password")
+    }
+    throw error
+  }
+}
+
+export async function getPasswordStatus(): Promise<boolean> {
+  const response = await fetch("/api/v1/account/password-status", {
+    credentials: "include",
+  })
+
+  if (!response.ok) {
+    throw await responseError(response, "Unable to check password availability.")
+  }
+
+  const body: unknown = await response.json()
+  if (!isRecord(body) || typeof body.hasPassword !== "boolean") {
+    throw new Error("The server returned an invalid password status response.")
+  }
+  return body.hasPassword
 }
 
 // Where the emailed verification link sends the browser. The link is served by the backend, so

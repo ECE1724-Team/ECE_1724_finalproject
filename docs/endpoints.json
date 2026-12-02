@@ -38,6 +38,38 @@
     }
   ],
   "paths": {
+    "/api/v1/account/password-status": {
+      "get": {
+        "tags": ["Better Auth"],
+        "operationId": "getAccountPasswordStatus",
+        "summary": "Check whether the current account has a password",
+        "description": "Requires a verified session. Returns only the current user's password availability, not the password or provider credentials. The response is not cacheable.",
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Password availability for the current user.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string" },
+                "description": "no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["hasPassword"],
+                  "properties": { "hasPassword": { "type": "boolean" } }
+                }
+              }
+            }
+          },
+          "401": { "description": "Authentication is required." },
+          "403": { "description": "Email verification is required." },
+          "503": { "description": "Authentication is temporarily unavailable." }
+        }
+      }
+    },
     "/api/auth/sign-up/email": {
       "post": {
         "tags": [
