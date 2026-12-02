@@ -123,6 +123,14 @@ export default function NavBar({ currentLocation }: NavBarProps) {
                 AI Copilot
               </Button>
               <Button
+                nativeButton={false}
+                render={<Link to="/account" />}
+                variant="ghost"
+                className={menuItemClass(["/account"])}
+              >
+                Account
+              </Button>
+              <Button
                 type="button"
                 variant="ghost"
                 className={menuItemClass(["/login"])}

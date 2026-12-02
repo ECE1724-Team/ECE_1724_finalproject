@@ -1,5 +1,9 @@
 # React + TypeScript + Vite
 
+Signed-in users can open Account from the navigation bar to view their name and email. Accounts
+with a password can change it using their current password; social-only accounts without a
+password do not see the password-change form.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 The navigation bar includes a light/dark mode toggle. The selected mode is saved in browser local
