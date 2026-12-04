@@ -46,7 +46,7 @@ We also set technical goals for the implementation. A user must never reach anot
 
 ## Technical Stack and Architecture
 
-JobFlow AI uses a **separate React frontend and Express backend**, both written in TypeScript. We chose this over a Next.js full-stack application so that the pages and the API could be built in parallel. It also suits the work that happens outside page requests, such as cleaning up stored files.
+JobFlow AI uses a **separate React frontend and Express backend**, both written in TypeScript. We chose this over a Next.js full-stack application so that the pages and the API could be built in parallel. One Express server also keeps access control, file handling and AI calls in one place, including work that happens outside page requests, such as cleaning up stored files.
 
 ```mermaid
 flowchart TB
