@@ -1,5 +1,10 @@
 # React + TypeScript + Vite
 
+Login and registration also support Google and GitHub sign-in. Configure each provider's client ID
+and secret on the backend, register its backend callback URL, and add the frontend origin to
+`AUTH_TRUSTED_ORIGINS` as described in the [backend setup](../backend/README.md#local-configuration).
+Social sign-in requires a provider-verified email (GitHub requires a verified primary email).
+
 Signed-in users can open Account from the navigation bar to view their name and email. Accounts
 with a password can change it using their current password; social-only accounts without a
 password do not see the password-change form.

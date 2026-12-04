@@ -15,3 +15,7 @@
 .fieldGroup {
   @apply grid gap-2;
 }
+
+.socialSignIn {
+  @apply grid gap-3 text-center;
+}

@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from "react"
-import { useNavigate } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import ErrorAlert from "@/components/ErrorAlert"
 import { Button } from "@/components/ui/button"
@@ -12,12 +12,13 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { signIn, signUp } from "@/lib/auth"
+import { signIn, signUp, socialSignInUrl, type SocialProvider } from "@/lib/auth"
 import styles from "@/styles/Login.module.css"
 import { useAuth } from "@/components/AuthProvider"
 
 export default function Login() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { setAuthenticated } = useAuth()
   const [mode, setMode] = useState<"login" | "register">("login")
   const [name, setName] = useState("")
@@ -27,9 +28,42 @@ export default function Login() {
   const [signUpError, setSignUpError] = useState<string | null>(null)
   const [registrationComplete, setRegistrationComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [socialProvider, setSocialProvider] = useState<SocialProvider | null>(null)
+  const [socialError, setSocialError] = useState<string | null>(null)
+  const callbackError = searchParams.get("error")
+  const callbackMessage = callbackError === "account_not_linked"
+    ? "This email belongs to an unverified account. Verify your email before using social sign-in."
+    : callbackError === "unable_to_get_user_info"
+      ? "Unable to retrieve a verified email from the provider. GitHub requires a verified primary email."
+      : callbackError
+        ? "Social sign-in was not completed. Please try again."
+        : null
+  const busy = submitting || socialProvider !== null
+
+  function clearSocialError() {
+    setSocialError(null)
+    if (searchParams.has("error")) {
+      const next = new URLSearchParams(searchParams)
+      next.delete("error")
+      setSearchParams(next, { replace: true })
+    }
+  }
+
+  async function handleSocialSignIn(provider: SocialProvider) {
+    clearSocialError()
+    setSocialProvider(provider)
+    try {
+      const url = await socialSignInUrl(provider)
+      window.location.assign(url)
+    } catch (error) {
+      setSocialError(error instanceof Error ? error.message : "Unable to start social sign-in.")
+      setSocialProvider(null)
+    }
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    clearSocialError()
     setSubmitting(true)
     const setError = mode === "login" ? setSignInError : setSignUpError
     setError(null)
@@ -62,6 +96,7 @@ export default function Login() {
           type="button"
           variant={mode === "login" ? "default" : "outline"}
           aria-pressed={mode === "login"}
+          disabled={busy}
           onClick={() => switchMode("login")}
         >
           Login
@@ -70,6 +105,7 @@ export default function Login() {
           type="button"
           variant={mode === "register" ? "default" : "outline"}
           aria-pressed={mode === "register"}
+          disabled={busy}
           onClick={() => switchMode("register")}
         >
           Register
@@ -109,7 +145,7 @@ export default function Login() {
                 />
               </div>
               {signInError && <ErrorAlert message={signInError} />}
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" disabled={busy}>
                 {submitting ? "Signing in..." : "Login"}
               </Button>
             </form>
@@ -170,7 +206,7 @@ export default function Login() {
                   />
                 </div>
                 {signUpError && <ErrorAlert message={signUpError} />}
-                <Button type="submit" disabled={submitting}>
+                <Button type="submit" disabled={busy}>
                   {submitting ? "Creating account..." : "Create account"}
                 </Button>
               </form>
@@ -178,6 +214,16 @@ export default function Login() {
           </CardContent>
         </Card>
       )}
+      <div className={styles.socialSignIn}>
+        {(socialError || callbackMessage) && <ErrorAlert message={socialError || callbackMessage || ""} />}
+        <p>Or continue with</p>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void handleSocialSignIn("google")}>
+          {socialProvider === "google" ? "Connecting to Google..." : "Continue with Google"}
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void handleSocialSignIn("github")}>
+          {socialProvider === "github" ? "Connecting to GitHub..." : "Continue with GitHub"}
+        </Button>
+      </div>
     </main>
   )
 }

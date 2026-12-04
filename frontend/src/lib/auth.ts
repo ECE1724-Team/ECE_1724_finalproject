@@ -64,6 +64,47 @@ export async function signIn(email: string, password: string): Promise<void> {
   }
 }
 
+export type SocialProvider = "google" | "github"
+
+export async function socialSignInUrl(provider: SocialProvider): Promise<string> {
+  const response = await fetch("/api/auth/sign-in/social", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      provider,
+      callbackURL: new URL("/dashboard", window.location.origin).href,
+      errorCallbackURL: new URL("/login", window.location.origin).href,
+    }),
+  })
+
+  if (!response.ok) {
+    throw await responseError(response, "Unable to start social sign-in.")
+  }
+
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error("The server returned an invalid social sign-in response.")
+    }
+    throw error
+  }
+  const expectedOrigin = provider === "google" ? "https://accounts.google.com" : "https://github.com"
+  if (!isRecord(body) || body.redirect !== true || typeof body.url !== "string" ||
+      !URL.canParse(body.url)) {
+    throw new Error("The server returned an invalid social sign-in response.")
+  }
+  const url = new URL(body.url)
+  if (url.origin !== expectedOrigin || url.username || url.password) {
+    throw new Error("The server returned an invalid social sign-in URL.")
+  }
+  return url.href
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   const response = await fetch("/api/auth/change-password", {
     method: "POST",

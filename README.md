@@ -152,6 +152,7 @@ If the same application is edited in two tabs, the second save is rejected with 
 ### User authentication and authorization (advanced feature)
 
 Users register with an email and password and must verify the email before signing in. Sessions use HttpOnly cookies and are stored in PostgreSQL, so revoking one takes effect immediately.
+When configured, Google and GitHub can also be used to sign in or register with a provider-verified email; GitHub requires a verified primary email. See the [backend setup](backend/README.md#local-configuration) for provider credentials and callback URLs.
 
 Every business request checks the request origin, the session and the verified email. Queries are limited to the signed-in user's data. Another user's record returns the same 404 as one that does not exist, so its existence is not revealed.
 
