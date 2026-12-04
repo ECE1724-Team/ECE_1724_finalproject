@@ -100,8 +100,6 @@ The middle two rows run in the Express backend, the only part the browser talks 
 | Email | Nodemailer | Verification and password-reset messages |
 | Testing | Node.js test runner | Unit, contract and integration tests on temporary PostgreSQL databases |
 
-Inside the backend, each feature has its own module. In most of them, routes handle HTTP, a service applies the rules, and a repository holds the SQL. R2, PDF.js, SMTP and OpenAI sit behind small adapters, so the tests can replace them.
-
 ```text
 backend/
   migrations/         database schema, applied in order
@@ -182,8 +180,6 @@ The stream can also end early. Selecting **Stop** or closing the page cancels th
 ## User Guide
 
 <!-- TODO: add screenshots once the frontend is final. -->
-
-The interface uses the short product name "JobFlo.AI".
 
 ### Create an account and sign in
 
