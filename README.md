@@ -74,13 +74,14 @@ frontend/
   src/components/     shared components, including the AI chat
   src/lib/            API helpers
 docs/                 requirements, design documents and OpenAPI file
+resume/               fictional resumes for the demo data
 ```
 
 ### Main design decisions
 
 **Plain SQL instead of an ORM.** Much of the backend depends on row locks and transactions. Deleting a resume, for example, has to unlink it from every application and queue its file for removal in one step. Our team is more comfortable writing and reviewing that as SQL. The tradeoff is more mapping code.
 
-**Materials are loaded by the server, not by model tools.** Our first design let the model fetch the resume and job description through function calls. We dropped it because every turn needs all of them, they are small, and version checks have to be reliable. The backend now reads them in one snapshot per turn. This costs some extra input tokens but removes a model round trip and the chance that the model skips a call.
+**Materials are loaded by the server, not by model tools.** Our first design let the model fetch the resume and job description through function calls. We dropped it because every turn needs all of them, they are small, and version checks have to be reliable. The backend now reads them in one snapshot per turn. This costs extra input tokens but removes a model round trip and the risk of a skipped call.
 
 **Streaming over a POST request.** Replies use Server-Sent Events, but the browser's `EventSource` only supports GET. The client reads the response body directly. This replaced the AI SDK's React hooks we had planned for, since our stream also carries events for material changes and saved state.
 
@@ -164,25 +165,11 @@ If you edit the application or link a different resume, the next answer in any c
 
 ## Development Guide
 
-**Credentials sent to TA.** The R2 and OpenAI values are not in this repository. Use the ones we sent or create your own in steps 4 and 5.
-
-The commands below are for macOS and for Ubuntu, including Ubuntu in WSL on Windows. We developed with Node.js 26.13 and PostgreSQL 18.6. Ports 3000, 5173, 1025 and 8025 must be free.
+**Credentials sent to TA.** We emailed the TA a password-protected archive containing a ready-to-use configuration file, `jobflow.env`, with the Cloudflare R2 (cloud storage) and OpenAI credentials. Everything else runs on your machine.
 
 ### 1. Install the tools
 
-Install **Node.js 26** from [nodejs.org](https://nodejs.org/en/download) or with [nvm](https://github.com/nvm-sh/nvm). With nvm:
-
-```bash
-nvm install 26
-```
-
-Check the version. It must start with `v26`:
-
-```bash
-node -v
-```
-
-Next, install PostgreSQL and [Mailpit](https://mailpit.axllent.org/), a local inbox that catches the verification emails.
+You need [Node.js 26](https://nodejs.org/en/download), PostgreSQL, and [Mailpit](https://mailpit.axllent.org/), a local inbox for the verification emails. Check that `node -v` starts with `v26`, then install the other two.
 
 On macOS, with [Homebrew](https://brew.sh):
 
@@ -192,16 +179,29 @@ brew link --force postgresql@18
 brew services start postgresql@18
 ```
 
-On Ubuntu or WSL:
+On Ubuntu, or WSL on Windows:
 
 ```bash
-sudo apt update
-sudo apt install -y postgresql curl git
+sudo apt update && sudo apt install -y postgresql curl git
 sudo service postgresql start
 curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh | sudo bash
 ```
 
-### 2. Get the code and install dependencies
+### 2. Create the database
+
+On macOS:
+
+```bash
+psql postgres -c "CREATE ROLE jobflow LOGIN CREATEDB PASSWORD 'jobflow'" -c "CREATE DATABASE jobflow_dev OWNER jobflow"
+```
+
+On Ubuntu or WSL:
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE jobflow LOGIN CREATEDB PASSWORD 'jobflow'" -c "CREATE DATABASE jobflow_dev OWNER jobflow"
+```
+
+### 3. Get the code
 
 ```bash
 git clone https://github.com/ECE1724-Team/ECE_1724_finalproject.git
@@ -210,177 +210,118 @@ npm ci --prefix backend
 npm ci --prefix frontend
 ```
 
-### 3. Create the databases and the configuration file
+Run all remaining commands from this folder.
 
-Create one database for the application and one for the tests. On macOS, no password is needed:
+### 4. Add the configuration
 
-```bash
-createdb jobflow_dev
-createdb jobflow_test
-```
+The backend reads its settings from `backend/.env`. If you have already saved our file there under that name, go to step 5.
 
-On Ubuntu, create a role first. The first command asks you to choose a password for it:
+**With the archive from our email**, put `jobflow.env` in the project folder (the one containing `backend` and `frontend`) and run this command, which moves and renames it. Nothing needs editing.
 
 ```bash
-sudo -u postgres createuser --createdb --pwprompt jobflow
-sudo -u postgres createdb -O jobflow jobflow_dev
-sudo -u postgres createdb -O jobflow jobflow_test
+mv jobflow.env backend/.env
 ```
 
-Copy the configuration template:
+**Without the archive**, copy the template:
 
 ```bash
 cp backend/.env.example backend/.env
 ```
 
-Generate a secret for signing sessions:
-
-```bash
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Open `backend/.env` in an editor and set these three lines, pasting the generated value in place of `<secret>`. On macOS:
+Then open `backend/.env` and fill in these existing lines:
 
 ```dotenv
-BETTER_AUTH_SECRET=<secret>
-DATABASE_URL=postgresql://localhost:5432/jobflow_dev
-TEST_DATABASE_URL=postgresql://localhost:5432/jobflow_test
-```
-
-On Ubuntu, set the secret the same way, but put the role and its password in the two URLs. URL-encode any special characters in the password:
-
-```dotenv
-DATABASE_URL=postgresql://jobflow:<password>@localhost:5432/jobflow_dev
-TEST_DATABASE_URL=postgresql://jobflow:<password>@localhost:5432/jobflow_test
-```
-
-The other values already work for local development. The SMTP settings point to Mailpit, and the frontend address is `http://localhost:5173`. The [backend README](backend/README.md#local-configuration) explains each variable. Git ignores `.env`.
-
-### 4. Configure cloud storage
-
-Resume upload needs a Cloudflare R2 bucket. If you are using our credentials, paste the four `R2_` values into `backend/.env` and go to step 5.
-
-To create your own bucket, sign in to the [Cloudflare dashboard](https://dash.cloudflare.com), open R2 and create a bucket. Leave public access off. Then create an R2 API token with **Object Read & Write** permission for that bucket only. Cloudflare shows the access key and secret once. Fill in:
-
-```dotenv
+DATABASE_URL=postgresql://jobflow:jobflow@localhost:5432/jobflow_dev
+TEST_DATABASE_URL=postgresql://jobflow:jobflow@localhost:5432/postgres
+BETTER_AUTH_SECRET=<any random string of at least 32 characters>
 R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
-R2_BUCKET_NAME=<bucket-name>
-R2_ACCESS_KEY_ID=<access-key-id>
-R2_SECRET_ACCESS_KEY=<secret-access-key>
+R2_BUCKET_NAME=<bucket name>
+R2_ACCESS_KEY_ID=<access key>
+R2_SECRET_ACCESS_KEY=<secret key>
+OPENAI_API_KEY=<key>
+SEED_PASSWORD=<at least 8 characters, for the demo account>
 ```
 
-No CORS rule is needed because the browser never contacts R2. If all four values are empty, the server starts without the resume routes. If only some are set, it refuses to start.
+For the R2 values, create a private bucket and an API token with **Object Read & Write** permission in the [Cloudflare dashboard](https://dash.cloudflare.com). The [backend README](backend/README.md#local-configuration) describes every variable.
 
-### 5. Configure the AI service
-
-Paste an OpenAI API key into `backend/.env`:
-
-```dotenv
-OPENAI_API_KEY=<api-key>
-AI_MODEL=gpt-6-luna
-```
-
-The key must have access to the model named in `AI_MODEL`. Without a key, workspaces still open, but sending a message returns an error saying the service is unavailable.
-
-Leave the `GOOGLE_` and `GITHUB_` values empty. They are only needed for social sign-in, which has no button in the interface yet.
-
-### 6. Create the tables
+### 5. Create the tables
 
 ```bash
 npm run migrate --prefix backend
 ```
 
-The last line should be `Migrations complete!`. Run it again after pulling new code.
+It should end with `Migrations complete!`.
 
-### 7. Start the application
+### 6. Start the application
 
-Use three terminals, each opened at the repository root. First, the mail catcher:
-
-```bash
-mailpit
-```
-
-Second, the backend. Wait for `JobFlow API listening on port 3000`:
+Open two terminals in the project folder and leave both running. In the first, start the backend and wait for `JobFlow API listening on port 3000`:
 
 ```bash
 npm run dev --prefix backend
 ```
 
-Third, the frontend:
+In the second, start the frontend:
 
 ```bash
 npm run dev --prefix frontend
 ```
 
-Open <http://localhost:5173>. Use `localhost` and not `127.0.0.1`, because the server only trusts that exact address. Emails appear at <http://localhost:8025>. Stop a process with Ctrl+C. Restart the backend after changing its code or `.env`.
+The application is now at <http://localhost:5173>.
 
-### 8. Load demo data (optional)
+### 7. Sign in
 
-The seed script creates a verified account, 15 fictional applications, three resumes and three AI workspaces. It needs R2 and replaces the demo account's earlier data each time it runs.
+Choose one of the two options below.
 
-The script reads three PDFs from a `resume` folder at the repository root, which is not in Git. Create it from the sample files; their text will not match the demo profile.
+#### Option A: Use the demo account (quickest)
 
-```bash
-mkdir -p resume
-cp backend/tests/fixtures/resume-samples/latex-two-column.pdf resume/Software_Engineer.pdf
-cp backend/tests/fixtures/resume-samples/latex-two-column.pdf resume/Machine_Learning_Engineer.pdf
-cp backend/tests/fixtures/resume-samples/raster-scan.pdf resume/Data_Engineer.pdf
-```
+1. Check that `SEED_PASSWORD` in `backend/.env` is set. It becomes the account's password and is only read the first time.
 
-Set `SEED_PASSWORD` in `backend/.env` to a password of at least eight characters, then run:
+2. In a new terminal in the project folder, create the account and its sample data. Running this again resets the data:
 
-```bash
-npm run seed --prefix backend
-```
+   ```bash
+   npm run seed --prefix backend
+   ```
 
-Sign in as `avery.whitlock@example.com` with that password.
+3. Open <http://localhost:5173/login> and sign in as `avery.whitlock@example.com` with that password. The account has 15 applications, three AI workspaces and the resumes from the `resume` folder.
 
-### 9. Run the automated checks
+#### Option B: Register your own account (starts empty)
 
-No cloud credentials are needed. Type-check the backend and run its offline tests:
+1. In a new terminal, start Mailpit, which catches the verification email, and leave it running:
 
-```bash
-npm run typecheck --prefix backend
-npm test --prefix backend
-```
+   ```bash
+   mailpit
+   ```
 
-Run the full suite against PostgreSQL. It connects through `TEST_DATABASE_URL` and creates and drops its own temporary databases:
+2. Open <http://localhost:5173/login> and select **Register**. Enter a name, any email address and a password of at least eight characters, then select **Create account**.
+
+3. Open the inbox at <http://localhost:8025> and follow the link in the verification email within 15 minutes. You are signed in and taken to the dashboard.
+
+### 8. Verify that it works
+
+Run the automated checks. All 225 backend tests should pass; they use temporary databases and local stand-ins for R2, OpenAI and email.
 
 ```bash
 npm run test:db --prefix backend
-```
-
-Build and lint the frontend:
-
-```bash
 npm run build --prefix frontend
-npm run lint --prefix frontend
 ```
 
-The offline run passes 132 tests and the full run passes 225. Linting prints a few warnings but no errors. The tests use local stand-ins for R2, OpenAI and email delivery, so the next step covers the real services.
+Then register a new account (option B) and try the main workflows in the browser. The `resume` folder has fictional PDFs to upload.
 
-### 10. Verify the main workflows by hand
-
-The sample PDFs are in `backend/tests/fixtures/resume-samples/`.
-
-1. **Access control.** While signed out, run `curl -i http://localhost:3000/api/v1/applications`. The response is 401. Opening <http://localhost:5173/dashboard> in the browser redirects to the login page.
-2. **Registration.** Register a new account and try to sign in before verifying; it is refused. Open the email in Mailpit and follow its link. You arrive at the dashboard, signed in.
-3. **Resume upload.** Upload `latex-two-column.pdf`; its card shows that text extraction is available. Upload `raster-scan.pdf`; it is accepted but marked unavailable. A text file renamed to `.pdf` is rejected. Download the first file and check that it opens.
-4. **Application.** Create an application with a job description, the readable resume and an interview tomorrow. The dashboard totals and upcoming interviews include it. Change its status and confirm that the list filter follows.
-5. **Conflicting edits.** Open the application in two tabs and select **Edit application** in both. Save a change in the first, then in the second. The second save is rejected and asks you to reload.
-6. **AI reply.** Open the AI workspace, start a conversation and ask for a resume review. The reply streams in. Reload the page and confirm that it is still there.
-7. **Changed materials.** Edit the job description, return to the conversation and send another message. A notice says the job description was updated, and the first reply is marked as based on earlier materials.
-8. **Stop and retry.** Send a message, select **Stop**, then **Retry**. Your question appears only once.
-9. **User isolation.** Copy the application's URL, sign in as a second user in a private window and open it. The page reports that it was not found.
-10. **Deletion.** Delete the resume. The application remains with no resume. If you use your own bucket, the file disappears from it within about a minute.
+1. **Accounts.** Signing in before verifying the email is refused. The link in the email signs you in and opens the dashboard.
+2. **Cloud storage.** Upload the Software Engineer resume: its text is marked available. Upload the one named `(Image-type)`: it is accepted but marked unavailable. Download the first file and open it.
+3. **Applications.** Create an application with a job description, the first resume and an interview tomorrow. It appears in the list and on the dashboard.
+4. **AI copilot.** Open its AI workspace and ask for a resume review. The reply streams in and is still there after a reload.
+5. **Changed materials.** Edit the job description and send another message. A notice reports the change, and the first reply is marked as based on earlier materials.
+6. **Stop and retry.** Send a message, select **Stop**, then **Retry**. Your question appears only once.
+7. **Conflicting edits.** Edit the application in two tabs and save both. The second save is rejected.
+8. **User isolation.** Sign in as another user in a private window and open the application's URL. It is not found.
 
 ### Common problems
 
-If the backend prints `Missing auth tables`, run step 6. If it names an invalid setting, correct that line in `backend/.env` and restart.
-
-If sign-in or saving fails with an origin error, check the address bar. When port 5173 is taken, Vite moves to another port that the backend does not trust. Free the port and restart the frontend.
-
-If no verification email arrives, make sure Mailpit is running and register again with a different address. After a "too many requests" error, wait before trying again.
+- **Backend does not start:** it names the setting to fix in `backend/.env`. For `Missing auth tables`, run step 5.
+- **Resumes or AI do not work:** check the backend output for `R2 settings are empty` or `OPENAI_API_KEY is empty`, correct `backend/.env`, and restart.
+- **Sign-in fails with an origin error:** open the app at `http://localhost:5173` exactly. If Vite chose another port, free port 5173 and restart it.
+- **No email:** start Mailpit, then register again with a different address.
 
 ## Deployment Information
 
@@ -392,7 +333,7 @@ TODO
 
 ## Individual Contributions
 
-The Git log has the full history. Zishi Yang also appears there as Jasonyang and Jasonyang233.
+In the Git log, Zishi Yang also appears as Jasonyang and Jasonyang233.
 
 **Rongxin Bi** was responsible for the database. Rongxin wrote the schema design, the business and AI migrations, the connection pool, and the PostgreSQL repositories for applications, interviews, resumes and dashboard queries. This included resume and application locking and the database test fixtures.
 
