@@ -9,6 +9,8 @@ import Interview from './routes/Interview';
 import InterviewWorkspace from './routes/InterviewWorkspace';
 import Application from './routes/Application';
 import Login from './routes/Login';
+import RequestPasswordReset from './routes/RequestPasswordReset';
+import ResetPassword from './routes/ResetPassword';
 import Account from './routes/Account';
 import Resumes from './routes/Resumes';
 import App from './App';
@@ -24,6 +26,8 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/requestpasswordreset" element={<RequestPasswordReset />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<RequireAuth />}>
             <Route path="/account" element={<Account />} />
             <Route path="/dashboard" element={<Dashboard />} />

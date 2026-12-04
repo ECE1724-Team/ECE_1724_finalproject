@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react"
-import { useNavigate, useSearchParams } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import ErrorAlert from "@/components/ErrorAlert"
 import { Button } from "@/components/ui/button"
@@ -200,6 +200,9 @@ export default function Login() {
               {signInError && <ErrorAlert message={signInError} />}
               <Button type="submit" disabled={busy}>
                 {submitting ? "Signing in..." : "Login"}
+              </Button>
+              <Button nativeButton={false} render={<Link to="/requestpasswordreset" />} variant="link" disabled={busy}>
+                Forgot password?
               </Button>
             </form>
           </CardContent>

@@ -178,6 +178,37 @@ export async function resendVerificationEmail(email: string): Promise<void> {
   }
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  const redirectTo = new URL("/reset-password", window.location.origin).href
+  const response = await fetch("/api/auth/request-password-reset", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, redirectTo }),
+  })
+
+  if (!response.ok) {
+    throw await responseError(response, "Unable to request a password reset.")
+  }
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  const response = await fetch("/api/auth/reset-password", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ token, newPassword }),
+  })
+
+  if (!response.ok) {
+    throw await responseError(response, "Unable to reset your password.")
+  }
+}
+
 export async function signOut(): Promise<void> {
   const response = await fetch("/api/auth/sign-out", {
     method: "POST",

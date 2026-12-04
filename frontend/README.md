@@ -1,5 +1,8 @@
 # React + TypeScript + Vite
 
+Users can request a password reset from the login screen and choose a new password using the
+emailed link. Reset links expire after 15 minutes; a successful reset revokes existing sessions.
+
 After registration, users can request another verification email from the confirmation screen.
 The resend button has a 30-second cooldown; the backend may enforce a longer rate limit.
 
