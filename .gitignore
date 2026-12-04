@@ -153,3 +153,5 @@ vite.config.ts.timestamp-*
 note.md
 
 resume
+
+.DS_Store
