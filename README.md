@@ -87,7 +87,7 @@ resume/               fictional resumes for the demo data
 
 **One backend process.** Interrupted AI replies are recovered at startup and one worker removes deleted files. Both assume a single server instance. Running several would need the lease design in the [database document](docs/Database_Design.md).
 
-The REST API is described in an [OpenAPI 3.1 file](docs/endpoints.json). Two parts are documented elsewhere: the dashboard in the [backend README](backend/README.md) and social sign-in in the [authentication notes](docs/Auth_Implementation.md). The [requirements](docs/PRD.md) and [AI design](docs/AI_Design.md) give further detail.
+The REST API is described in an [OpenAPI 3.1 file](docs/endpoints.json). The [requirements](docs/PRD.md) and [AI design](docs/AI_Design.md) give further detail.
 
 ## Features
 

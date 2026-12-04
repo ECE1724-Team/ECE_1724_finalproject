@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Job Application Tracker API",
-    "version": "1.13.0",
-    "description": "Job Application Tracker API with Better Auth email/password authentication. Better Auth is mounted at /api/auth and resource routes at /api/v1. Browser requests authenticate through Better Auth's session cookie; the optional Bearer scheme requires enabling the Better Auth Bearer plugin and represents a Better Auth session token, not necessarily a JWT. Every application/resume operation requires a valid session, a verified email, and resource ownership. Registration sends a verification email without creating a login session; the first successful email verification automatically establishes a session. Unverified users cannot sign in or access business features. Registration, sign-in, email verification and resending, password recovery (including its email-link callback), and the session-check endpoint remain callable without a session. Verification email delivery requires emailVerification.sendVerificationEmail; reset email delivery requires emailAndPassword.sendResetPassword. Verification and password-reset credentials each expire 900 seconds after issuance; this does not define the session lifetime. Issuing a replacement credential invalidates all earlier credentials for the same user and purpose, without invalidating credentials for the other purpose. Latest-credential enforcement requires project-specific backend state and atomic issuance/validation beyond Better Auth's default email-link behavior. A successful password reset consumes its credential and revokes every existing session for the user, without automatically signing them in. Protected operations must check authoritative session validity so revoked sessions are not accepted through stale caches. Use Better Auth's CSRF protections and trusted origins for cookie-authenticated requests. AI Copilot contracts follow PRD 1.4, AI_Design.md, and Database_Design.md 1.4. AI operations require the same authoritative session, verified-email, and ownership checks. These contracts describe planned behavior, not deployed endpoints; explicitly marked retry and failure-policy proposals remain subject to the listed decisions."
+    "version": "1.15.0",
+    "description": "Job Application Tracker API with Better Auth email/password authentication. Better Auth is mounted at /api/auth and resource routes at /api/v1. Browser requests authenticate through Better Auth's session cookie; the optional Bearer scheme requires enabling the Better Auth Bearer plugin and represents a Better Auth session token, not necessarily a JWT. Every application/resume operation requires a valid session, a verified email, and resource ownership. Registration sends a verification email without creating a login session; the first successful email verification automatically establishes a session. Unverified users cannot sign in or access business features. Registration, sign-in, email verification and resending, password recovery (including its email-link callback), and the session-check endpoint remain callable without a session. Verification email delivery requires emailVerification.sendVerificationEmail; reset email delivery requires emailAndPassword.sendResetPassword. Verification and password-reset credentials each expire 900 seconds after issuance; this does not define the session lifetime. Issuing a replacement credential invalidates all earlier credentials for the same user and purpose, without invalidating credentials for the other purpose. Latest-credential enforcement requires project-specific backend state and atomic issuance/validation beyond Better Auth's default email-link behavior. A successful password reset consumes its credential and revokes every existing session for the user, without automatically signing them in. Protected operations must check authoritative session validity so revoked sessions are not accepted through stale caches. Use Better Auth's CSRF protections and trusted origins for cookie-authenticated requests. AI Copilot contracts follow PRD 1.4, AI_Design.md, and Database_Design.md 1.4. AI operations require the same authoritative session, verified-email, and ownership checks. The documented endpoints are implemented in backend/src."
   },
   "servers": [
     {
@@ -27,6 +27,10 @@
     {
       "name": "Applications",
       "description": "Manage job applications."
+    },
+    {
+      "name": "Dashboard",
+      "description": "Summary of the current user's job search."
     },
     {
       "name": "Resumes",
@@ -199,6 +203,236 @@
           },
           "429": {
             "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-in/social": {
+      "post": {
+        "tags": [
+          "Better Auth"
+        ],
+        "operationId": "betterAuthSignInSocial",
+        "summary": "Start Google or GitHub sign-in",
+        "description": "Returns the provider's authorization URL and sets a short-lived state cookie. The client then sends the browser to url. A provider is available only when its client ID and secret are both configured on the server. callbackURL and errorCallbackURL must be absolute URLs on a trusted origin. scopes and idToken are rejected.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BetterAuthSignInSocial"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorization URL created. No session exists yet.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "State cookie that the callback checks.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthSignInSocialResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body: provider is missing, a landing page is missing or not absolute, or scopes or idToken was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                },
+                "example": {
+                  "code": "VALIDATION_ERROR",
+                  "message": "errorCallbackURL must be an absolute URL on a trusted origin"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request origin or a landing page is not trusted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                },
+                "example": {
+                  "code": "INVALID_CALLBACK_URL",
+                  "message": "Invalid callbackURL"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The provider is unknown or not configured on the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                },
+                "example": {
+                  "code": "PROVIDER_NOT_FOUND",
+                  "message": "Provider not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/callback/{provider}": {
+      "get": {
+        "tags": [
+          "Better Auth"
+        ],
+        "operationId": "betterAuthSocialCallback",
+        "summary": "Finish Google or GitHub sign-in",
+        "description": "Where the provider returns the browser; clients never call it directly. Only an email verified by the provider is accepted (GitHub: the verified primary email). A returning user is matched by the provider's account ID. An existing user with the same email is linked only when that user's email is verified too; otherwise the error is account_not_linked. Provider tokens are encrypted at rest.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "description": "Any other value answers 404.",
+            "schema": {
+              "$ref": "#/components/schemas/SocialProvider"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Value from the authorization URL; must match the state cookie.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Authorization code, present when the user approved.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "Provider error, such as access_denied when the user cancelled.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "On success, sets the session cookie and redirects to callbackURL (or newUserCallbackURL for a new user, when given). On failure, redirects to errorCallbackURL with an error parameter and creates no session. A missing or forged state has no known landing page, so it redirects to /api/auth/error.",
+            "headers": {
+              "Location": {
+                "description": "Landing page.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "examples": {
+                  "success": {
+                    "value": "http://localhost:5173/dashboard"
+                  },
+                  "cancelled": {
+                    "value": "http://localhost:5173/login?error=access_denied"
+                  },
+                  "noVerifiedEmail": {
+                    "value": "http://localhost:5173/login?error=unable_to_get_user_info"
+                  },
+                  "notLinked": {
+                    "value": "http://localhost:5173/login?error=account_not_linked"
+                  },
+                  "badState": {
+                    "value": "http://localhost:3000/api/auth/error?error=state_mismatch"
+                  }
+                }
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly session cookie on success.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The provider in the path is not google or github.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                },
+                "example": {
+                  "code": "NOT_FOUND",
+                  "message": "Authentication endpoint not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The sign-in could not be completed, for example because the provider did not answer in time. Nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetterAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
             "content": {
               "application/json": {
                 "schema": {
@@ -898,36 +1132,56 @@
         }
       }
     },
-    "/api/v1/applications": {
+    "/api/v1/dashboard": {
       "get": {
         "tags": [
-          "Applications"
+          "Dashboard"
         ],
-        "summary": "List applications",
-        "operationId": "listApplications",
+        "summary": "Get the dashboard",
+        "operationId": "getDashboard",
+        "description": "Totals, status counts, interviews in the next 7 days and recent applications of the current user. The 7-day window runs from local midnight today (inclusive) to local midnight seven calendar dates later (exclusive) in timeZone, so it is 167 or 169 hours long when it crosses a daylight-saving change.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/Page"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "name": "status",
+            "name": "timeZone",
             "in": "query",
-            "description": "Optionally filter applications by status.",
+            "required": true,
+            "description": "The user's time zone, sent once. IANA names in any letter case and fixed offsets such as +05:00 (percent-encoded) are accepted. Browsers send Intl.DateTimeFormat().resolvedOptions().timeZone.",
             "schema": {
-              "$ref": "#/components/schemas/ApplicationStatus"
-            }
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "example": "America/Toronto"
           }
         ],
         "responses": {
           "200": {
-            "description": "A paginated list of the current user's applications.",
+            "description": "Dashboard data for the current user.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApplicationList"
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "timeZone is missing, repeated or not a known time zone (BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "BAD_REQUEST",
+                    "message": "timeZone must be an IANA time zone, such as America/Toronto."
+                  }
                 }
               }
             }
@@ -937,6 +1191,100 @@
           },
           "403": {
             "$ref": "#/components/responses/EmailNotVerified"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "List applications",
+        "operationId": "listApplications",
+        "description": "All matching applications of the current user, not paginated. q and status apply together. counts always covers all of the user's applications.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Literal, case-insensitive substring of the company name or job title. Trimmed; at most 200 characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only applications with this status.",
+            "schema": {
+              "$ref": "#/components/schemas/ApplicationStatus"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "newest: most recently created first. company: company name A–Z.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "company"
+              ],
+              "default": "newest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching applications and counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/EmailNotVerified"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -984,10 +1332,39 @@
           "403": {
             "$ref": "#/components/responses/EmailNotVerified"
           },
+          "413": {
+            "description": "The JSON body is larger than 1 MB (PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Only companyName and jobTitle are required. Read-only fields copied from a GET and rowVersion are ignored; any other unknown field is rejected with 422.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/applications/{applicationId}": {
@@ -1021,15 +1398,33 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "put": {
         "tags": [
           "Applications"
         ],
         "summary": "Replace an application",
-        "description": "Replace all client-editable fields of the application. Send a complete replacement representation: companyName, jobTitle and status are required. Omitted optional fields are cleared or reset to their defaults (for example, interviews becomes an empty array and resumeId becomes null). IDs and server timestamps cannot be changed.",
+        "description": "Replaces all client-editable fields in one transaction. companyName, jobTitle and status are required; omitted optional fields are cleared (interviews becomes an empty array, offerReceived becomes false). A listed interview with an id is updated, one without is added, and existing interviews that are not listed are deleted. Send rowVersion from the last GET to detect concurrent edits. A rejected request changes nothing.",
         "operationId": "updateApplication",
         "requestBody": {
           "required": true,
@@ -1064,10 +1459,54 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "description": "The stored rowVersion differs from the one sent, or the resume link changed concurrently.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VERSION_CONFLICT",
+                    "message": "This application was changed elsewhere. Reload it and try again."
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 1 MB (PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -1075,6 +1514,12 @@
         ],
         "summary": "Delete an application",
         "operationId": "deleteApplication",
+        "description": "Permanently hard-delete the owned application together with its interview arrangements, status history, AI workspace, and every conversation in that workspace (messages, material snapshots, generation records, and summaries). Library resumes and other applications are not affected. There is no undo or recovery; the client confirms with the user first, stating that this cannot be undone and that the application's AI conversations, if any, will also be deleted. If any conversation of the application has an active generation, nothing is deleted and 409 GENERATION_ACTIVE is returned.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "Application deleted; no response body."
@@ -1103,9 +1548,21 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "The database is unreachable (SERVICE_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        },
-        "description": "Permanently hard-delete the owned application together with its interview arrangements, status history, AI workspace, and every conversation in that workspace (messages, material snapshots, generation records, and summaries). Library resumes and other applications are not affected. There is no undo or recovery; the client confirms with the user first, stating that this cannot be undone and that the application's AI conversations, if any, will also be deleted. If any conversation of the application has an active generation, nothing is deleted and 409 GENERATION_ACTIVE is returned."
+        }
       }
     },
     "/api/v1/resumes": {
@@ -1967,27 +2424,6 @@
           "format": "uuid"
         }
       },
-      "Page": {
-        "name": "page",
-        "in": "query",
-        "description": "Page number (1-based).",
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 1
-        }
-      },
-      "Limit": {
-        "name": "limit",
-        "in": "query",
-        "description": "Maximum number of records returned per page.",
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100,
-          "default": 20
-        }
-      },
       "AiWorkspaceId": {
         "name": "workspaceId",
         "in": "path",
@@ -2035,22 +2471,48 @@
         "enum": [
           "saved",
           "applied",
-          "interviewing",
-          "offered",
-          "rejected",
-          "withdrawn",
-          "accepted"
-        ]
+          "oa",
+          "interview",
+          "offer",
+          "rejected"
+        ],
+        "description": "oa is an online assessment. Any status can change to any other."
       },
       "Interview": {
         "type": "object",
-        "description": "One interview arrangement. Confirmed 2026-11-16 (PRD FR-07): type and scheduledAt are both required and are the only interview fields; there is no location, meeting link, interviewer, notes, outcome, or cancelled/completed state. A cancelled interview is removed, and every saved interview counts as one session.",
+        "description": "A saved interview round.",
+        "required": [
+          "id",
+          "type",
+          "scheduledAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "InterviewInput": {
+        "type": "object",
+        "description": "One interview round to save. id belongs to an existing interview of the application; it is accepted on PUT only.",
         "additionalProperties": false,
         "required": [
           "type",
           "scheduledAt"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "type": {
             "type": "string",
             "description": "Required free-text interview type/name, such as HR screen or Technical round 2. Not an enum. The backend trims surrounding whitespace before validating and storing; a value that is empty after trimming is rejected. Stored as interviews.interview_name.",
@@ -2065,38 +2527,68 @@
           }
         }
       },
+      "ApplicationStatusChange": {
+        "type": "object",
+        "required": [
+          "fromStatus",
+          "toStatus",
+          "changedAt"
+        ],
+        "properties": {
+          "fromStatus": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "toStatus": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ApplicationFields": {
         "type": "object",
+        "description": "Client-editable fields. For text fields an empty string or null clears the value.",
         "properties": {
           "companyName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Trimmed before saving."
           },
           "jobTitle": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Trimmed before saving."
           },
           "status": {
             "$ref": "#/components/schemas/ApplicationStatus"
           },
-          "jobUrl": {
-            "type": "string",
-            "format": "uri"
-          },
-          "jobDescription": {
-            "type": "string"
-          },
-          "location": {
-            "type": "string"
-          },
-          "appliedAt": {
+          "appliedDate": {
             "type": [
               "string",
               "null"
             ],
-            "format": "date-time"
+            "format": "date",
+            "description": "Calendar date, YYYY-MM-DD."
+          },
+          "jobDescription": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50000
+          },
+          "jobUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "Absolute http(s) URL without credentials."
           },
           "resumeId": {
             "type": [
@@ -2104,32 +2596,45 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Optional ID of the user's uploaded resume used for this application. Set to null to unlink a resume."
-          },
-          "interviews": {
-            "type": "array",
-            "description": "Full interview schedule. On PUT, this entire array replaces the existing schedule.",
-            "items": {
-              "$ref": "#/components/schemas/Interview"
-            }
-          },
-          "notes": {
-            "type": "string",
-            "description": "Personal notes. Excluded from automatic AI base materials; use companyNotes for shared company background."
+            "description": "One of the user's live resumes, or null to unlink."
           },
           "companyWebsiteUrl": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Optional saved company website URL, separate from jobUrl. AI reads this URL as a base material; saving it does not fetch a webpage. Omission on full replacement clears it. Detailed URL validation remains open."
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "Absolute http(s) URL without credentials. Used as an AI material; saving it does not fetch the page."
           },
           "companyNotes": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Optional company background notes shared by this application's conversations. Separate from personal notes. Omission on full replacement clears them."
+            "maxLength": 20000,
+            "description": "Used as an AI material."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20000,
+            "description": "Personal notes; never sent to the AI."
+          },
+          "offerReceived": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether an offer was ever received. Entering offer sets it to true whatever the request says; leaving offer keeps the value sent."
+          },
+          "interviews": {
+            "type": "array",
+            "maxItems": 50,
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InterviewInput"
+            }
           }
         }
       },
@@ -2151,46 +2656,129 @@
           "companyName": "Example Corp",
           "jobTitle": "Software Engineer",
           "status": "applied",
+          "appliedDate": "2026-11-07",
           "jobUrl": "https://example.com/jobs/123",
           "resumeId": "2e853fac-94fa-4dab-aed5-e970f770d630",
-          "appliedAt": "2026-11-07T14:00:00Z",
           "notes": "Applied via company website."
         }
       },
       "Application": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ApplicationFields"
+        "type": "object",
+        "required": [
+          "id",
+          "companyName",
+          "jobTitle",
+          "status",
+          "appliedDate",
+          "jobDescription",
+          "jobUrl",
+          "resumeId",
+          "resumeName",
+          "companyWebsiteUrl",
+          "companyNotes",
+          "notes",
+          "offerReceived",
+          "interviews",
+          "statusHistory",
+          "rowVersion",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          {
-            "type": "object",
-            "required": [
-              "id",
-              "companyName",
-              "jobTitle",
-              "status",
-              "createdAt",
-              "updatedAt"
+          "companyName": {
+            "type": "string"
+          },
+          "jobTitle": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "appliedDate": {
+            "type": [
+              "string",
+              "null"
             ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid",
-                "readOnly": true
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "readOnly": true
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "readOnly": true
-              }
+            "format": "date"
+          },
+          "jobDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jobUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resumeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "resumeName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the linked resume."
+          },
+          "companyWebsiteUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "companyNotes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offerReceived": {
+            "type": "boolean"
+          },
+          "interviews": {
+            "type": "array",
+            "description": "Ordered by scheduledAt, then id.",
+            "items": {
+              "$ref": "#/components/schemas/Interview"
             }
+          },
+          "statusHistory": {
+            "type": "array",
+            "description": "Status changes, oldest first. Creation is not a change.",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationStatusChange"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "description": "Decimal string that changes with every saved edit."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
-        ]
+        }
       },
       "ResumeUpload": {
         "type": "object",
@@ -2270,43 +2858,21 @@
           }
         }
       },
-      "Pagination": {
-        "type": "object",
-        "required": [
-          "page",
-          "limit",
-          "total"
-        ],
-        "properties": {
-          "page": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          }
-        }
-      },
       "ApplicationList": {
         "type": "object",
         "required": [
           "data",
-          "pagination"
+          "counts"
         ],
         "properties": {
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Application"
+              "$ref": "#/components/schemas/ApplicationSummary"
             }
           },
-          "pagination": {
-            "$ref": "#/components/schemas/Pagination"
+          "counts": {
+            "$ref": "#/components/schemas/ApplicationCounts"
           }
         }
       },
@@ -2359,26 +2925,39 @@
               "companyName",
               "jobTitle",
               "status"
-            ]
+            ],
+            "properties": {
+              "rowVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Optional; the value from the last GET. A different stored version answers 409."
+              }
+            }
           }
         ],
-        "description": "Full replacement of client-editable application fields. Omitted optional fields are removed/reset rather than preserved.",
+        "description": "Full replacement of client-editable fields. Omitted optional fields are cleared.",
         "example": {
           "companyName": "Example Corp",
           "jobTitle": "Software Engineer",
-          "status": "interviewing",
-          "jobUrl": "https://example.com/jobs/123",
+          "status": "interview",
+          "appliedDate": "2026-11-07",
           "jobDescription": "Build and maintain reliable services.",
-          "location": "Toronto, ON",
-          "appliedAt": "2026-11-07T14:00:00Z",
+          "jobUrl": "https://example.com/jobs/123",
           "resumeId": "2e853fac-94fa-4dab-aed5-e970f770d630",
+          "companyWebsiteUrl": "https://example.com",
+          "companyNotes": null,
+          "notes": "Recruiter contacted me.",
+          "offerReceived": false,
           "interviews": [
             {
-              "type": "technical",
+              "type": "Technical",
               "scheduledAt": "2026-11-12T15:00:00Z"
             }
           ],
-          "notes": "Recruiter contacted me."
+          "rowVersion": "3"
         }
       },
       "BetterAuthSignUp": {
@@ -2791,6 +3370,264 @@
           }
         }
       },
+      "SocialProvider": {
+        "type": "string",
+        "enum": [
+          "google",
+          "github"
+        ]
+      },
+      "BetterAuthSignInSocial": {
+        "type": "object",
+        "required": [
+          "provider",
+          "callbackURL",
+          "errorCallbackURL"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/SocialProvider"
+          },
+          "callbackURL": {
+            "type": "string",
+            "format": "uri",
+            "description": "Landing page after success.",
+            "example": "http://localhost:5173/dashboard"
+          },
+          "errorCallbackURL": {
+            "type": "string",
+            "format": "uri",
+            "description": "Landing page after a failure; an error query parameter is added.",
+            "example": "http://localhost:5173/login"
+          },
+          "newUserCallbackURL": {
+            "type": "string",
+            "format": "uri",
+            "description": "Optional landing page for a new user, instead of callbackURL.",
+            "example": "http://localhost:5173/dashboard"
+          }
+        }
+      },
+      "BetterAuthSignInSocialResult": {
+        "type": "object",
+        "required": [
+          "url",
+          "redirect"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Provider authorization URL."
+          },
+          "redirect": {
+            "type": "boolean",
+            "description": "true: the client should send the browser to url."
+          }
+        }
+      },
+      "ApplicationCounts": {
+        "type": "object",
+        "required": [
+          "total",
+          "byStatus"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "byStatus": {
+            "type": "object",
+            "required": [
+              "saved",
+              "applied",
+              "oa",
+              "interview",
+              "offer",
+              "rejected"
+            ],
+            "properties": {
+              "saved": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "applied": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "oa": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "interview": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "offer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rejected": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "description": "Counts over all of the user's applications."
+      },
+      "ApplicationSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "companyName",
+          "jobTitle",
+          "status",
+          "appliedDate",
+          "resumeId",
+          "resumeName",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "jobTitle": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "appliedDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "resumeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "resumeName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpcomingInterview": {
+        "type": "object",
+        "required": [
+          "id",
+          "applicationId",
+          "type",
+          "scheduledAt",
+          "companyName",
+          "jobTitle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "jobTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "counts",
+          "offersEverReceived",
+          "interviewSessions",
+          "upcomingInterviews",
+          "recentApplications"
+        ],
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ApplicationCounts"
+          },
+          "offersEverReceived": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Applications that ever reached Offer, including ones that later changed status."
+          },
+          "interviewSessions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "All interview rounds, not only the upcoming ones."
+          },
+          "upcomingInterviews": {
+            "type": "object",
+            "required": [
+              "timeZone",
+              "start",
+              "end",
+              "items"
+            ],
+            "properties": {
+              "timeZone": {
+                "type": "string",
+                "description": "The time zone as sent."
+              },
+              "start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, inclusive."
+              },
+              "end": {
+                "type": "string",
+                "format": "date-time",
+                "description": "End of the window, exclusive."
+              },
+              "items": {
+                "type": "array",
+                "description": "In time order.",
+                "items": {
+                  "$ref": "#/components/schemas/UpcomingInterview"
+                }
+              }
+            }
+          },
+          "recentApplications": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationSummary"
+            }
+          }
+        }
+      },
       "BetterAuthError": {
         "type": "object",
         "description": "Better Auth error response, which is separate from custom API error format.",
@@ -2818,16 +3655,7 @@
         "description": "Positive BIGINT revision or sequence encoded as a decimal string without precision loss."
       },
       "AiApplicationStatus": {
-        "type": "string",
-        "enum": [
-          "saved",
-          "applied",
-          "oa",
-          "interview",
-          "offer",
-          "rejected"
-        ],
-        "description": "Canonical PRD status for AI position selection; not the older ApplicationStatus enum."
+        "$ref": "#/components/schemas/ApplicationStatus"
       },
       "AiApplicationOption": {
         "type": "object",
@@ -3970,7 +4798,7 @@
             ]
           }
         },
-        "description": "Emitted after the accepted user input and preparing attempt commit. For a proposed explicit retry, inputMessage is the previously persisted user input. It is not evidence of material synchronization or successful answer generation."
+        "description": "Emitted after the accepted user input and preparing attempt commit. For a retry, inputMessage is the previously persisted user input. It is not evidence of material synchronization or successful answer generation."
       },
       "AiMaterialSyncEvent": {
         "type": "object",
@@ -4297,7 +5125,7 @@
             },
             "examples": {
               "preparationFailure": {
-                "summary": "Accepted input followed by a reported preparation failure; the fail-and-retry fallback is proposed pending policy resolution.",
+                "summary": "Accepted input followed by a reported preparation failure.",
                 "value": "event: generation.accepted\ndata: {\"type\": \"generation.accepted\", \"generationId\": \"20000000-0000-4000-8000-000000000001\", \"inputMessage\": {\"id\": \"30000000-0000-4000-8000-000000000001\", \"conversationId\": \"10000000-0000-4000-8000-000000000001\", \"generationId\": null, \"sequenceNo\": \"1\", \"role\": \"user\", \"parts\": [{\"type\": \"text\", \"text\": \"Help me prepare for this role.\"}], \"createdAt\": \"2026-11-10T15:00:00Z\"}}\n\nevent: generation.error\ndata: {\"type\": \"generation.error\", \"generationId\": \"20000000-0000-4000-8000-000000000001\", \"stage\": \"preparation\", \"error\": {\"code\": \"MATERIAL_REFRESH_FAILED\", \"message\": \"Materials could not be refreshed.\"}, \"statePersisted\": true}\n\n"
               },
               "completedWithMissingMaterials": {
@@ -4367,7 +5195,7 @@
     }
   },
   "x-ai-design": {
-    "status": "proposed-contract-not-implementation-evidence",
+    "status": "implemented",
     "requirements": [
       "PRD.md 1.7: FR-02, FR-10 through FR-20, FR-25, FR-27 through FR-30, FR-34, FR-35",
       "AI_Design.md sections 1 through 7 (2026-11-11, fingerprint revision)",
@@ -4378,13 +5206,11 @@
     "materialUpdates": "Application/resume operations own current materials; AI routes are read-only with respect to those sources and require no version counters from them. Backend code, not a model tool, fingerprints each registered material (identity plus exact content, or its known absence) and compares the fingerprints with the baseline (latest completed generation). Reuse snapshots with a matching fingerprint, save new ones otherwise, and freeze one snapshot per registered kind before generating. An edit that is reverted before the next turn is not a change. Only completion advances the baseline. Missing materials permit limited assistance; infrastructure read failures are distinct. Edits during generation apply to a later snapshot.",
     "streaming": "The documented SSE events are an application transport contract. Use an explicit adapter for the selected Vercel AI SDK integration; these event names are not claimed to be its native UI-message wire protocol.",
     "openDecisions": [
-      "Explicit refresh-error fallback; Database Design proposes visible failure and retry rather than stale-material generation.",
-      "Model/provider, website-tool step limits (if implemented), timeouts, summary thresholds/window, and oversized-base-material handling; do not silently discard current materials.",
-      "Pagination/limits and conversation rename/delete remain governed by PRD section 11; application deletion is a confirmed hard delete (PRD FR-22)."
+      "Deleting and paginating conversations, and website reading, are not implemented."
     ],
     "integrationDependencies": [
-      "The AI application selector is a read projection of existing applications, not a separate project store. It uses the six PRD statuses and literal case-insensitive company/position search. The older non-AI ApplicationStatus contract still requires separate alignment; do not reuse its incompatible enum or silently map legacy values.",
-      "Company website URL and company notes are added to ApplicationFields to support editing the approved AI material sources. Other non-AI endpoint discrepancies are outside this AI contract revision.",
+      "The AI application selector is a read projection of existing applications, not a separate project store. It uses the same statuses and search rules as the application list.",
+      "Company website URL and company notes are part of ApplicationFields because they are AI material sources.",
       "Use only a successfully parsed, non-deleted linked PDF as a current resume. Never trust the older upload contract as authorization to use an unsupported or unparsed file for AI.",
       "No public endpoint edits material snapshots or the baseline, runs compression directly, overwrites history, or exposes system prompts, leases, storage keys, or model credentials. Website reading remains optional; no separate mock-interview state machine or report API is introduced."
     ],
