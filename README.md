@@ -1,8 +1,21 @@
 # JobFlow AI
 
-JobFlow AI is a web application for managing a job search and preparing for interviews. It keeps each application together with its resume, job description, notes and interview dates, and gives each one its own AI workspace.
+Final report for ECE1724, Fall 2026.
 
-This is the final report for ECE1724 (Fall 2026). To run the project, see the [Development Guide](#development-guide).
+**Contents**
+
+- [Team Information](#team-information)
+- [Video Demo](#video-demo)
+- [Motivation](#motivation)
+- [Objectives](#objectives)
+- [Technical Stack and Architecture](#technical-stack-and-architecture)
+- [Features](#features)
+- [User Guide](#user-guide)
+- [Development Guide](#development-guide)
+- [Deployment Information](#deployment-information)
+- [AI Assistance & Verification (Summary)](#ai-assistance--verification-summary)
+- [Individual Contributions](#individual-contributions)
+- [Lessons Learned and Concluding Remarks](#lessons-learned-and-concluding-remarks)
 
 ## Team Information
 
@@ -37,30 +50,56 @@ RAG, voice interviews and automatic grading were out of scope. The optional comp
 
 ## Technical Stack and Architecture
 
-We used the **separate frontend and backend** option: a React client and an Express server, both in TypeScript, communicating through a REST API.
+JobFlow AI uses a **separate React frontend and Express backend**, both written in TypeScript. We chose this over a Next.js full-stack application so that the pages and the API could be built in parallel. It also suits the work that happens outside page requests, such as cleaning up stored files.
 
 ```mermaid
-flowchart LR
-    Browser["React client"] -->|"REST and streamed replies"| API["Express API"]
-    API --> DB[("PostgreSQL")]
-    API --> R2["Cloudflare R2"]
-    API --> LLM["OpenAI API"]
-    API --> Mail["SMTP server"]
+flowchart TB
+    Client["<b>React client</b><br/>pages, forms, chat"]
+
+    subgraph Server[" "]
+        Guard["<b>Access checks</b><br/>origin, session,<br/>verified email"]
+        Auth["<b>Auth</b><br/>accounts and sessions"]
+        Apps["<b>Applications</b><br/>and dashboard"]
+        Resumes["<b>Resumes</b><br/>PDF checks and text"]
+        AI["<b>AI copilot</b><br/>materials and history"]
+        Guard --> Apps
+        Guard --> Resumes
+        Guard --> AI
+    end
+
+    Mail["<b>SMTP server</b><br/>email delivery"]
+    DB[("<b>PostgreSQL</b><br/>all records and<br/>resume text")]
+    R2[("<b>Cloudflare R2</b><br/>PDF files")]
+    LLM["<b>OpenAI API</b><br/>language model"]
+
+    Client -->|"register,<br/>sign in"| Auth
+    Client <-->|"REST requests,<br/>AI replies over SSE"| Guard
+    Auth -->|"emails"| Mail
+    Auth --> DB
+    Apps --> DB
+    Resumes --> DB
+    AI --> DB
+    Resumes -->|"files"| R2
+    AI <-->|"prompts,<br/>streamed text"| LLM
+
+    style Server fill:none,stroke:none
 ```
 
-The browser only talks to the Express server, which holds every credential and applies the access rules. In development, Vite forwards `/api` requests to it.
+The middle two rows run in the Express backend, the only part the browser talks to. Credentials for the database, storage and AI stay on the server. Apart from authentication itself, every API request passes the access checks before it reaches a feature.
 
-| Part | Technology |
-|---|---|
-| Frontend | React 19, React Router, Vite, Tailwind CSS 4, shadcn/ui components |
-| Backend | Node.js 26, Express 5, TypeScript |
-| Database | PostgreSQL, `pg` with parameterized SQL, `node-pg-migrate` |
-| Authentication | Better Auth with sessions stored in PostgreSQL |
-| File storage and parsing | Cloudflare R2 through the AWS S3 SDK, PDF.js |
-| AI | Vercel AI SDK with an OpenAI model |
-| Email | Nodemailer over SMTP |
+| Part | Technology | Role |
+|---|---|---|
+| Frontend | React 19, React Router, Vite | Pages and client-side navigation |
+| Interface | Tailwind CSS 4, shadcn/ui | Responsive layout, shared components, light and dark themes |
+| Backend | Node.js 26, Express 5 | REST API, business rules, background file cleanup |
+| Database | PostgreSQL, `pg`, `node-pg-migrate` | All application data, changed only through versioned migrations |
+| Cloud storage | Cloudflare R2, AWS S3 SDK | Private storage for resume PDFs |
+| PDF processing | PDF.js in worker threads | Validation and text extraction |
+| Authentication | Better Auth | Accounts, email verification and database sessions |
+| AI | Vercel AI SDK, OpenAI | Streamed replies and conversation summaries |
+| Email | Nodemailer | Verification and password-reset messages |
 
-The code is organized as follows:
+Inside the backend, each feature has its own module. In most of them, routes handle HTTP, a service applies the rules, and a repository holds the SQL. R2, PDF.js, SMTP and OpenAI sit behind small adapters, so the tests can replace them.
 
 ```text
 backend/
@@ -77,57 +116,57 @@ docs/                 requirements, design documents and OpenAPI file
 resume/               fictional resumes for the demo data
 ```
 
+The API is described in an [OpenAPI 3.1 file](docs/endpoints.json). The [requirements](docs/PRD.md), [database design](docs/Database_Design.md) and [AI design](docs/AI_Design.md) cover the details.
+
 ### Main design decisions
 
-**Plain SQL instead of an ORM.** Much of the backend depends on row locks and transactions. Deleting a resume, for example, has to unlink it from every application and queue its file for removal in one step. Our team is more comfortable writing and reviewing that as SQL. The tradeoff is more mapping code.
+**Plain SQL instead of an ORM.** Many operations depend on row locks and transactions. Deleting a resume, for example, must unlink it from every application and queue its file for removal in one step. We found this easier to write and review as SQL, at the cost of more mapping code.
 
-**Materials are loaded by the server, not by model tools.** Our first design let the model fetch the resume and job description through function calls. We dropped it because every turn needs all of them, they are small, and version checks have to be reliable. The backend now reads them in one snapshot per turn. This costs extra input tokens but removes a model round trip and the risk of a skipped call.
+**Files in R2, records in PostgreSQL.** The PDF is stored in R2, while its name, owner and extracted text are stored in PostgreSQL. The two cannot share a transaction, so a deletion is saved in the database first and a background worker then removes the file, retrying if R2 is unavailable.
 
-**Streaming over a POST request.** Replies use Server-Sent Events, but the browser's `EventSource` only supports GET. The client reads the response body directly. This replaced the AI SDK's React hooks we had planned for, since our stream also carries events for material changes and saved state.
+**The server loads the AI's materials.** Our first design let the model fetch the resume and job description through function calls. But every turn needs them, they are small, and the version checks have to be reliable. The backend now reads them in one snapshot per turn. This uses more input tokens but avoids an extra model call and the risk that the model skips it.
 
-**One backend process.** Interrupted AI replies are recovered at startup and one worker removes deleted files. Both assume a single server instance. Running several would need the lease design in the [database document](docs/Database_Design.md).
+**Server-Sent Events over POST.** A reply only flows from server to browser, so SSE was enough and WebSockets would have added connection handling we did not need. The browser's built-in `EventSource` supports only GET, so the client reads the POST response stream itself.
 
-The REST API is described in an [OpenAPI 3.1 file](docs/endpoints.json). The [requirements](docs/PRD.md) and [AI design](docs/AI_Design.md) give further detail.
+**One backend process.** Recovery of interrupted replies and the cleanup worker both assume a single server. This keeps the design simple, but running several servers would need a lease mechanism.
 
 ## Features
 
-### Application tracking
-
-Users create, view, edit and delete applications. Each one stores the role, status, job description, links, notes, linked resume and up to 50 interviews. The six statuses are Saved, Applied, Online assessment, Interview, Offer and Rejected, and the server records every status change. The list can be searched by company or position, filtered by status and sorted.
-
-Edits carry a version number, so a save based on an outdated copy is rejected instead of overwriting the newer one.
+The features follow the three objectives: the dashboard shows where a job search stands, application and resume management keeps its records, and the AI copilot uses those records for preparation. Together they cover the course's core requirements for a responsive React interface, a relational database, cloud files and a documented REST API. Beyond those, we built four advanced features, marked in the headings below.
 
 ### Dashboard
 
-The dashboard shows total applications, interview sessions and offers received, a clickable status breakdown, interviews in the next seven days, and the five newest applications. The seven-day window follows the user's time zone.
+The dashboard is where users land after verifying their email. It shows totals for applications, interviews and offers, interviews in the next seven days, and the newest applications. Selecting a status opens the matching list. The seven-day window follows the user's time zone, including daylight-saving changes.
 
-### Accounts and access control (advanced feature)
+### Application management
 
-Registration requires email verification before the first sign-in. Sessions use HttpOnly cookies and last seven days; because they live in PostgreSQL, revoking one takes effect immediately. Every `/api/v1` request checks the request origin, the session and the verified email. Queries are scoped to the signed-in user, and another user's record returns the same 404 as one that does not exist.
+Each application keeps the role, status, job description, links, notes, linked resume and interview dates in one place. Users can search by company or position, filter by status and sort the list.
 
-### Resume storage and PDF processing (advanced feature)
+If the same application is edited in two tabs, the second save is rejected with a message to reload, so the first edit is not lost.
 
-Resumes are uploaded to a private R2 bucket and downloaded through the backend, so there are no public file links. Before storing a file, the server checks that it is a readable PDF of at most 2 MiB and two pages, and extracts its text in a worker thread with time and memory limits.
+### User authentication and authorization (advanced feature)
 
-A scanned PDF with no usable text can still be stored and linked, but it is marked as unreadable and the AI says so instead of guessing. Deleting a resume unlinks it from its applications in one transaction, and a background worker removes the file from R2 with retries.
+Users register with an email and password and must verify the email before signing in. Sessions use HttpOnly cookies and are stored in PostgreSQL, so revoking one takes effect immediately.
 
-### AI interview copilot (advanced feature, external API)
+Every business request checks the request origin, the session and the verified email. Queries are limited to the signed-in user's data. Another user's record returns the same 404 as one that does not exist, so its existence is not revealed.
 
-Each application has one workspace with any number of separate conversations. They share the application's materials but not each other's history. Personal notes are never sent to the model.
+### Resume storage and file processing (advanced feature)
 
-On every turn, the server computes a fingerprint of each material. When one has changed since the last answer, the model receives the new text with a notice of what changed, and the interface marks older answers as based on earlier materials. Users can open any answer to see the exact text it used.
+Users upload resumes once and link them to any number of applications. The files stay in a private bucket and can be downloaded only through the signed-in user's account.
 
-Replies stream as they are generated. If a reply is stopped or fails, the question is kept and can be retried without being duplicated, and the partial reply is not saved as an answer. In long conversations, older turns are summarized and the most recent ones stay word for word.
+Before storing a file, the server checks that it is a readable PDF of at most 2 MiB and two pages, and extracts its text under time and memory limits. A scanned resume with no readable text is still accepted, but it is marked as unreadable and the AI says so instead of guessing.
 
-### How this meets the course requirements
+### AI interview copilot with an external API (advanced feature)
 
-The frontend uses TypeScript, React, Tailwind CSS and shadcn/ui with responsive layouts. The TypeScript backend uses PostgreSQL and R2 and exposes a documented REST API. We implemented three advanced features where two are required: authentication and authorization, file processing, and an external AI service.
+Every application has its own AI workspace for resume advice, predicted questions and mock interviews. A workspace can hold several conversations, which share the application's materials but not each other's history. Personal notes are never sent to the model.
 
-### Current limitations
+The materials may change between questions, so the server compares them with the versions behind the last answer. If the resume or job description is different, the model receives the new text and a note about the change, and older answers are marked as based on earlier materials. Users can open any answer to see the exact text it used. In long conversations, older turns are summarized to leave room for recent ones.
 
-<!-- TODO: the frontend is still in progress. Update before submission. -->
+### Real-time AI replies (advanced feature)
 
-Some backend features do not have a page yet: Google and GitHub sign-in, password reset by email, resending a verification email, and the status-history timeline. Conversations cannot be deleted. Text from heavily designed resumes can be extracted out of order.
+Replies appear as they are generated, without a page refresh. Over one SSE connection, the server reports that the question was accepted, that the materials are ready and whether any changed, then each piece of text, and finally that the reply was saved or failed. The page updates at every stage.
+
+The stream can also end early. Selecting **Stop** or closing the page cancels the model call, and the server records the attempt as interrupted. Partial text is not saved as an answer, and **Retry** reuses the same question. A database constraint allows one active reply per conversation, so sending from two tabs cannot produce competing answers.
 
 ## User Guide
 
@@ -296,32 +335,24 @@ Choose one of the two options below.
 
 3. Open the inbox at <http://localhost:8025> and follow the link in the verification email within 15 minutes. You are signed in and taken to the dashboard.
 
-### 8. Verify that it works
+### 8. Run the automated tests
 
-Run the automated checks. All 225 backend tests should pass; they use temporary databases and local stand-ins for R2, OpenAI and email.
+The backend has 225 automated tests. Run them all with:
 
 ```bash
 npm run test:db --prefix backend
-npm run build --prefix frontend
 ```
 
-Then register a new account (option B) and try the main workflows in the browser. The `resume` folder has fictional PDFs to upload.
+The result should show `pass 225` and `fail 0`. The tests check the following:
 
-1. **Accounts.** Signing in before verifying the email is refused. The link in the email signs you in and opens the dashboard.
-2. **Cloud storage.** Upload the Software Engineer resume: its text is marked available. Upload the one named `(Image-type)`: it is accepted but marked unavailable. Download the first file and open it.
-3. **Applications.** Create an application with a job description, the first resume and an interview tomorrow. It appears in the list and on the dashboard.
-4. **AI copilot.** Open its AI workspace and ask for a resume review. The reply streams in and is still there after a reload.
-5. **Changed materials.** Edit the job description and send another message. A notice reports the change, and the first reply is marked as based on earlier materials.
-6. **Stop and retry.** Send a message, select **Stop**, then **Retry**. Your question appears only once.
-7. **Conflicting edits.** Edit the application in two tabs and save both. The second save is rejected.
-8. **User isolation.** Sign in as another user in a private window and open the application's URL. It is not found.
-
-### Common problems
-
-- **Backend does not start:** it names the setting to fix in `backend/.env`. For `Missing auth tables`, run step 5.
-- **Resumes or AI do not work:** check the backend output for `R2 settings are empty` or `OPENAI_API_KEY is empty`, correct `backend/.env`, and restart.
-- **Sign-in fails with an origin error:** open the app at `http://localhost:5173` exactly. If Vite chose another port, free port 5173 and restart it.
-- **No email:** start Mailpit, then register again with a different address.
+| Area | What is tested |
+|---|---|
+| Accounts | Registration, email verification, sign-in, password reset, expired links and rate limits |
+| Access control | Signed-out requests and other users' records are refused |
+| Applications and dashboard | Create, edit, delete, search, conflicting edits, totals and time zones |
+| Resumes | PDF validation, text extraction, upload, download, deletion and retries after storage failures |
+| AI copilot | Streaming, stopping, retrying, changed materials and separate conversation histories |
+| Database | Migrations up and down, and rollback when an operation fails |
 
 ## Deployment Information
 
