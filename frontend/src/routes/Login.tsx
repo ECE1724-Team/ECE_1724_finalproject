@@ -24,6 +24,18 @@ import { useAuth } from "@/components/AuthProvider"
 
 const RESEND_COOLDOWN_SECONDS = 60
 
+function callbackErrorMessage(error: string | null): string | null {
+  switch (error) {
+    case null: return null
+    case "INVALID_TOKEN": return "This verification link is invalid or has been replaced by a newer link."
+    case "TOKEN_EXPIRED": return "This verification link has expired. Request a new verification email."
+    case "USER_NOT_FOUND": return "The account for this verification link could not be found."
+    case "account_not_linked": return "This email belongs to an unverified account. Verify your email before using social sign-in."
+    case "unable_to_get_user_info": return "Unable to retrieve a verified email from the provider. GitHub requires a verified primary email."
+    default: return "Authentication could not be completed because of an unknown error. Please try again."
+  }
+}
+
 export default function Login() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -43,14 +55,7 @@ export default function Login() {
   const [resendSeconds, setResendSeconds] = useState(0)
   const [socialProvider, setSocialProvider] = useState<SocialProvider | null>(null)
   const [socialError, setSocialError] = useState<string | null>(null)
-  const callbackError = searchParams.get("error")
-  const callbackMessage = callbackError === "account_not_linked"
-    ? "This email belongs to an unverified account. Verify your email before using social sign-in."
-    : callbackError === "unable_to_get_user_info"
-      ? "Unable to retrieve a verified email from the provider. GitHub requires a verified primary email."
-      : callbackError
-        ? "Social sign-in was not completed. Please try again."
-        : null
+  const callbackMessage = callbackErrorMessage(searchParams.get("error"))
   const busy = submitting || resending || socialProvider !== null
 
   useEffect(() => {
@@ -83,7 +88,7 @@ export default function Login() {
     }
   }
 
-  function clearSocialError() {
+  function clearCallbackError() {
     setSocialError(null)
     if (searchParams.has("error")) {
       const next = new URLSearchParams(searchParams)
@@ -93,7 +98,7 @@ export default function Login() {
   }
 
   async function handleSocialSignIn(provider: SocialProvider) {
-    clearSocialError()
+    clearCallbackError()
     setSocialProvider(provider)
     try {
       const url = await socialSignInUrl(provider)
@@ -106,7 +111,7 @@ export default function Login() {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    clearSocialError()
+    clearCallbackError()
     setSubmitting(true)
     const setError = mode === "login" ? setSignInError : setSignUpError
     setError(null)
@@ -157,6 +162,8 @@ export default function Login() {
           Register
         </Button>
       </div>
+
+      {callbackMessage && <ErrorAlert message={callbackMessage} />}
 
       {mode === "login" ? (
         <Card>
@@ -272,7 +279,7 @@ export default function Login() {
         </Card>
       )}
       <div className={styles.socialSignIn}>
-        {(socialError || callbackMessage) && <ErrorAlert message={socialError || callbackMessage || ""} />}
+        {socialError && <ErrorAlert message={socialError} />}
         <p>Or continue with</p>
         <Button type="button" variant="outline" disabled={busy} onClick={() => void handleSocialSignIn("google")}>
           {socialProvider === "google" ? "Connecting to Google..." : "Continue with Google"}
