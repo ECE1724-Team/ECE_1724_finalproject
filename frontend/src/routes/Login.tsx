@@ -126,7 +126,7 @@ export default function Login() {
       } else {
         await signIn(email, password)
         setAuthenticated()
-        navigate("/")
+        navigate("/dashboard")
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to continue. Please try again.")
