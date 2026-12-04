@@ -34,19 +34,15 @@ Video link: TODO
 
 ## Motivation
 
-The idea came from our own job searches. An applicant may have dozens of applications open, several versions of a resume, and interviews at different stages. The records usually sit in a spreadsheet, the resumes in a folder, and any AI-assisted practice in a chat window that knows nothing about either.
+We chose this project because of our own job searches. An applicant may have dozens of applications open, several versions of a resume and interviews at different stages, usually spread across a spreadsheet, a folder of files and separate AI chats. When an interview invitation arrives weeks later, the posting may be gone and it is unclear which resume was sent, so the applicant has to find the materials again and paste them into a new chat.
 
-The cost shows up when an interview invitation arrives. It may come weeks after the application, when the posting has been taken down and it is no longer obvious which resume was sent. The applicant has to find those materials and paste them into a chat again, while earlier feedback sits in another conversation.
-
-JobFlow AI is for students, recent graduates and early-career applicants in this situation. It stores the materials for each role once for both tracking and practice. Earlier practice stays attached to the job it was for.
+This matters because good interview preparation depends on knowing both the role and what was submitted for it. Students, recent graduates and early-career applicants, who often apply to many roles at once, lose time rebuilding that context and repeating earlier practice. Keeping each role's materials and practice in one place lets them spend that time on preparation instead.
 
 ## Objectives
 
-We set out to build a multi-user application that shows the state of a job search at a glance, keeps a complete record of every application, and uses that record to help with interview preparation.
+We aimed to build a multi-user web application with three goals. Users should see the state of their job search at a glance, keep a complete record of every application with its resume and interviews, and prepare for a specific role from that record. Starting practice for a role should take no copying or re-uploading, and earlier practice should stay with the job it was for.
 
-These goals came with technical requirements. A user must never reach another user's data. Uploaded files must stay private and be checked before they are stored. An AI answer must use the current version of the materials, and the user must be able to see which version it used. Failures such as a dropped stream or a storage outage should not leave half-finished data.
-
-RAG, voice interviews and automatic grading were out of scope. The optional company-website reading from our proposal was not built.
+We also set technical goals for the implementation. A user must never reach another user's data. Uploaded files must stay private and be checked before they are stored. An AI answer must use the current version of the materials, and the user must be able to see which version it used. Failures such as a dropped stream or a storage outage should not leave half-finished data.
 
 ## Technical Stack and Architecture
 
