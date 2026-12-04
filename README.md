@@ -360,7 +360,15 @@ The project is not deployed. It runs locally by following the Development Guide,
 
 ## AI Assistance & Verification (Summary)
 
-TODO
+<!-- TODO: add any other places where AI helped. -->
+
+**Where AI helped.** We used AI to explore the copilot's architecture and to draft and check documentation.
+
+**A limitation we found.** When we asked which technologies the copilot needed, ChatGPT's suggestions included guardrails, state management and RAG. These were too general for our data, which is only a short resume, a job description and a few fields. We skipped RAG and planned to load the materials through tool calls, then dropped that too, because every reply needs all of them.
+
+Instead, the backend builds the context on every turn: system rules, the current materials with version labels, a notice of any changes, a summary of older turns, recent messages, and the new question. Only the history is compressed, never the materials.
+
+**How we verified it.** Automated tests cover the context order, material changes, compression and conversation isolation. We also switched resumes during a live conversation and confirmed that the next reply used the new one. See [ai-session.md](ai-session.md) for details.
 
 ## Individual Contributions
 
