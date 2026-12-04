@@ -26,6 +26,7 @@ import type {
   ResumeList,
 } from "../types";
 import { responseError } from "@/lib/response-error";
+import { applicationStatuses } from "@/lib/application-status";
 import styles from "@/styles/ApplicationForm.module.css";
 
 type ApplicationFormProps = {
@@ -119,6 +120,7 @@ export default function ApplicationForm({
   const [savedApplication, setSavedApplication] = useState(application);
   const [editing, setEditing] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
+  const [showStatusHistory, setShowStatusHistory] = useState(false);
   const isViewMode = !!savedApplication && !editing;
   const [form, setForm] = useState<ApplicationFormData>(
     application ? formFromApplication(application) : emptyForm,
@@ -413,6 +415,11 @@ export default function ApplicationForm({
             onChange={(event) => updateField("appliedDate", event.target.value)}
           />
         </div>
+        {isViewMode && savedApplication && savedApplication.offerReceived &&(
+          <div>
+            <p className={styles.fieldLabel}>Offer previously received for this role!</p>
+          </div>
+        )}
       </div>
 
       <div>
@@ -666,6 +673,38 @@ export default function ApplicationForm({
             {interviews.length >= 50 && <p className={styles.fieldValue}>Maximum of 50 interviews.</p>}
           </>
         )}
+
+        {isViewMode && savedApplication && (
+        <section aria-labelledby="status-history-heading" className={styles.statusHistory}>
+            <h2 id="status-history-heading" className={styles.statusHistoryHeading}>
+              <Button
+                type="button"
+                variant="outline"
+                aria-expanded={showStatusHistory}
+                aria-controls="status-history-content"
+                onClick={() => setShowStatusHistory((current) => !current)}
+              >
+                {showStatusHistory ? "Hide Application History" : "Show Application History"}
+              </Button>
+            </h2>
+            <div id="status-history-content" hidden={!showStatusHistory}>
+              {savedApplication.statusHistory.length ? (
+                <ol className={styles.statusHistory}>
+                  {savedApplication.statusHistory.map((change, index) => (
+                    <li key={index} className={styles.fieldValue}>
+                      {applicationStatuses.find((status) => status.value === change.fromStatus)?.label ?? change.fromStatus}
+                      {" to "}
+                      {applicationStatuses.find((status) => status.value === change.toStatus)?.label ?? change.toStatus}
+                      {" - "}
+                      <time dateTime={change.changedAt}>{new Date(change.changedAt).toLocaleString()}</time>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className={styles.fieldValue}>No status changes recorded.</p>}
+            </div>
+        </section>
+      )}
+
       </section>
 
       <div className={styles.formActions}>

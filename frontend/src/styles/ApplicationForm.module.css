@@ -60,11 +60,13 @@
   @apply sm:col-span-2;
 }
 
-.interviews {
+.interviews,
+.statusHistory {
   @apply grid gap-3;
 }
 
-.interviewsHeading {
+.interviewsHeading,
+.statusHistoryHeading {
   @apply text-lg font-semibold;
 }
 
