@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react"
+import { useEffect, useState, type SubmitEvent } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import ErrorAlert from "@/components/ErrorAlert"
@@ -12,9 +12,17 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { signIn, signUp, socialSignInUrl, type SocialProvider } from "@/lib/auth"
+import {
+  resendVerificationEmail,
+  signIn,
+  signUp,
+  socialSignInUrl,
+  type SocialProvider,
+} from "@/lib/auth"
 import styles from "@/styles/Login.module.css"
 import { useAuth } from "@/components/AuthProvider"
+
+const RESEND_COOLDOWN_SECONDS = 60
 
 export default function Login() {
   const navigate = useNavigate()
@@ -28,6 +36,11 @@ export default function Login() {
   const [signUpError, setSignUpError] = useState<string | null>(null)
   const [registrationComplete, setRegistrationComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resendError, setResendError] = useState<string | null>(null)
+  const [resendRequested, setResendRequested] = useState(false)
+  const [resendDeadline, setResendDeadline] = useState<number | null>(null)
+  const [resendSeconds, setResendSeconds] = useState(0)
   const [socialProvider, setSocialProvider] = useState<SocialProvider | null>(null)
   const [socialError, setSocialError] = useState<string | null>(null)
   const callbackError = searchParams.get("error")
@@ -38,7 +51,37 @@ export default function Login() {
       : callbackError
         ? "Social sign-in was not completed. Please try again."
         : null
-  const busy = submitting || socialProvider !== null
+  const busy = submitting || resending || socialProvider !== null
+
+  useEffect(() => {
+    if (resendDeadline === null) return
+    const interval = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((resendDeadline - Date.now()) / 1000))
+      setResendSeconds(seconds)
+      if (seconds === 0) window.clearInterval(interval)
+    }, 1000)
+    return () => window.clearInterval(interval)
+  }, [resendDeadline])
+
+  function startResendCooldown(seconds: number) {
+    setResendSeconds(seconds)
+    setResendDeadline(Date.now() + seconds * 1000)
+  }
+
+  async function handleResendVerification() {
+    setResending(true)
+    setResendError(null)
+    setResendRequested(false)
+    try {
+      await resendVerificationEmail(email)
+      setResendRequested(true)
+      startResendCooldown(RESEND_COOLDOWN_SECONDS)
+    } catch (error) {
+      setResendError(error instanceof Error ? error.message : "Unable to request a verification email.")
+    } finally {
+      setResending(false)
+    }
+  }
 
   function clearSocialError() {
     setSocialError(null)
@@ -71,6 +114,9 @@ export default function Login() {
     try {
       if (mode === "register") {
         await signUp(name, email, password)
+        setResendError(null)
+        setResendRequested(false)
+        startResendCooldown(RESEND_COOLDOWN_SECONDS)
         setRegistrationComplete(true)
       } else {
         await signIn(email, password)
@@ -161,11 +207,22 @@ export default function Login() {
           </CardHeader>
           <CardContent>
             {registrationComplete ? (
-              <Alert>
-                <AlertDescription>
-                  Check your email for a verification link. You must verify your email before logging in.
-                </AlertDescription>
-              </Alert>
+              <div className={styles.form}>
+                <Alert>
+                  <AlertDescription>
+                    Check your email for a verification link. You must verify your email before logging in.
+                  </AlertDescription>
+                </Alert>
+                {resendRequested && (
+                  <Alert><AlertDescription>If your account needs verification, another email will be sent.</AlertDescription></Alert>
+                )}
+                {resendError && <ErrorAlert message={resendError} />}
+                <Button type="button" variant="outline" disabled={busy || resendSeconds > 0} onClick={() => void handleResendVerification()}>
+                  {resending ? "Requesting email..." : resendSeconds > 0
+                    ? `Resend verification email (${resendSeconds}s)`
+                    : "Resend verification email"}
+                </Button>
+              </div>
             ) : (
               <form className={styles.form} onSubmit={handleSubmit}>
                 <div className={styles.fieldGroup}>

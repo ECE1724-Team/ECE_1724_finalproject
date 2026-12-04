@@ -162,6 +162,22 @@ export async function signUp(name: string, email: string, password: string): Pro
   }
 }
 
+export async function resendVerificationEmail(email: string): Promise<void> {
+  const callbackURL = new URL(VERIFIED_EMAIL_PATH, window.location.origin).href
+  const response = await fetch("/api/auth/send-verification-email", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, callbackURL }),
+  })
+
+  if (!response.ok) {
+    throw await responseError(response, "Unable to request a verification email.")
+  }
+}
+
 export async function signOut(): Promise<void> {
   const response = await fetch("/api/auth/sign-out", {
     method: "POST",
