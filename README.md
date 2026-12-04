@@ -98,6 +98,7 @@ The middle two rows run in the Express backend, the only part the browser talks 
 | Authentication | Better Auth | Accounts, email verification and database sessions |
 | AI | Vercel AI SDK, OpenAI | Streamed replies and conversation summaries |
 | Email | Nodemailer | Verification and password-reset messages |
+| Testing | Node.js test runner | Unit, contract and integration tests on temporary PostgreSQL databases |
 
 Inside the backend, each feature has its own module. In most of them, routes handle HTTP, a service applies the rules, and a repository holds the SQL. R2, PDF.js, SMTP and OpenAI sit behind small adapters, so the tests can replace them.
 
@@ -117,6 +118,16 @@ resume/               fictional resumes for the demo data
 ```
 
 The API is described in an [OpenAPI 3.1 file](docs/endpoints.json). The [requirements](docs/PRD.md), [database design](docs/Database_Design.md) and [AI design](docs/AI_Design.md) cover the details.
+
+### Data model
+
+PostgreSQL holds 19 tables, all created by versioned migrations. Seven belong to authentication: users, sessions, sign-in accounts, email links and rate limits.
+
+A user owns resumes and applications. An application can link to at most one of the same user's resumes, and a resume can be shared by many applications. Each application has its own interviews, a history of every status change, and a version number that detects conflicting edits.
+
+Each application has exactly one AI workspace, which holds any number of conversations. A conversation stores its messages, each reply attempt with its status, the material snapshots behind every reply, and the summaries of older turns. Deleting an application removes all of this with it.
+
+The PDF files themselves are in R2. The database keeps each file's name, size and extracted text, plus a queue of files waiting to be removed from R2.
 
 ### Main design decisions
 
