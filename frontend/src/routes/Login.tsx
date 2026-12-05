@@ -32,6 +32,7 @@ function callbackErrorMessage(error: string | null): string | null {
     case "INVALID_TOKEN": return "This verification link is invalid or has been replaced by a newer link."
     case "TOKEN_EXPIRED": return "This verification link has expired. Request a new verification email."
     case "USER_NOT_FOUND": return "The account for this verification link could not be found."
+    case "access_denied": return "Social sign-in was unable to be completed."
     case "account_not_linked": return "This email belongs to an unverified account. Verify your email before using social sign-in."
     case "unable_to_get_user_info": return "Unable to retrieve a verified email from the provider. GitHub requires a verified primary email."
     default: return "Authentication could not be completed because of an unknown error. Please try again."
