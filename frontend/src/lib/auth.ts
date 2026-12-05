@@ -44,6 +44,8 @@ export async function getSession(): Promise<AuthSession | null> {
   return body
 }
 
+export class EmailNotVerifiedError extends Error {}
+
 export async function signIn(email: string, password: string): Promise<void> {
   const response = await fetch("/api/auth/sign-in/email", {
     method: "POST",
@@ -55,7 +57,17 @@ export async function signIn(email: string, password: string): Promise<void> {
   })
 
   if (!response.ok) {
-    throw await responseError(response, "Unable to sign in.")
+    let body: unknown
+    try {
+      body = await response.clone().json()
+    } catch {
+      throw await responseError(response, "Unable to sign in.")
+    }
+    const error = await responseError(response, "Unable to sign in.")
+    if (isRecord(body) && body.code === "EMAIL_NOT_VERIFIED") {
+      throw new EmailNotVerifiedError(error.message)
+    }
+    throw error
   }
 
   const session = await getSession()

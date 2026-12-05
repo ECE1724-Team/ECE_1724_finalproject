@@ -2,6 +2,7 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import ErrorAlert from "@/components/ErrorAlert"
+import ResendVerificationEmail from "@/components/ResendVerificationEmail"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -13,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  EmailNotVerifiedError,
   resendVerificationEmail,
   signIn,
   signUp,
@@ -45,6 +47,7 @@ export default function Login() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [signInError, setSignInError] = useState<string | null>(null)
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [signUpError, setSignUpError] = useState<string | null>(null)
   const [registrationComplete, setRegistrationComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -111,10 +114,16 @@ export default function Login() {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    const submittedEmail = email
     clearCallbackError()
     setSubmitting(true)
     const setError = mode === "login" ? setSignInError : setSignUpError
     setError(null)
+    if (mode === "login") {
+      setUnverifiedEmail(null)
+      setResendError(null)
+      setResendRequested(false)
+    }
 
     try {
       if (mode === "register") {
@@ -124,12 +133,15 @@ export default function Login() {
         startResendCooldown(RESEND_COOLDOWN_SECONDS)
         setRegistrationComplete(true)
       } else {
-        await signIn(email, password)
+        await signIn(submittedEmail, password)
         setAuthenticated()
         navigate("/dashboard")
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to continue. Please try again.")
+      if (mode === "login" && error instanceof EmailNotVerifiedError) {
+        setUnverifiedEmail(submittedEmail)
+      }
     } finally {
       setSubmitting(false)
     }
@@ -182,7 +194,13 @@ export default function Login() {
                   type="email"
                   required
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value)
+                    setUnverifiedEmail(null)
+                    setSignInError(null)
+                    setResendError(null)
+                    setResendRequested(false)
+                  }}
                 />
               </div>
               <div className={styles.fieldGroup}>
@@ -198,6 +216,16 @@ export default function Login() {
                 />
               </div>
               {signInError && <ErrorAlert message={signInError} />}
+              {unverifiedEmail !== null && email === unverifiedEmail && (
+                <ResendVerificationEmail
+                  busy={busy}
+                  resending={resending}
+                  resendSeconds={resendSeconds}
+                  resendRequested={resendRequested}
+                  resendError={resendError}
+                  onResend={() => void handleResendVerification()}
+                />
+              )}
               <Button type="submit" disabled={busy}>
                 {submitting ? "Signing in..." : "Login"}
               </Button>
@@ -223,15 +251,14 @@ export default function Login() {
                     Check your email for a verification link. You must verify your email before logging in.
                   </AlertDescription>
                 </Alert>
-                {resendRequested && (
-                  <Alert><AlertDescription>If your account needs verification, another email will be sent.</AlertDescription></Alert>
-                )}
-                {resendError && <ErrorAlert message={resendError} />}
-                <Button type="button" variant="outline" disabled={busy || resendSeconds > 0} onClick={() => void handleResendVerification()}>
-                  {resending ? "Requesting email..." : resendSeconds > 0
-                    ? `Resend verification email (${resendSeconds}s)`
-                    : "Resend verification email"}
-                </Button>
+                <ResendVerificationEmail
+                  busy={busy}
+                  resending={resending}
+                  resendSeconds={resendSeconds}
+                  resendRequested={resendRequested}
+                  resendError={resendError}
+                  onResend={() => void handleResendVerification()}
+                />
               </div>
             ) : (
               <form className={styles.form} onSubmit={handleSubmit}>
