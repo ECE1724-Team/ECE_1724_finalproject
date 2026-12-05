@@ -76,15 +76,6 @@ const emptyForm: ApplicationFormData = {
   companyNotes: "",
 };
 
-const statuses: ApplicationStatus[] = [
-  "saved",
-  "applied",
-  "oa",
-  "interview",
-  "offer",
-  "rejected",
-];
-
 const NO_RESUME = "No Resumes Found";
 
 function getExternalUrl(value: string): string | null {
@@ -382,17 +373,17 @@ export default function ApplicationForm({
                 value={form.status}
                 disabled={disabled}
                 onValueChange={(value) => {
-                  const status = statuses.find((item) => item === value);
-                  if (status) updateField("status", status);
+                  const status = applicationStatuses.find((item) => item.value === value);
+                  if (status) updateField("status", status.value);
                 }}
               >
                 <SelectTrigger id="status" className={fieldClass}>
-                  <SelectValue />
+                  <SelectValue>{applicationStatuses.find((item) => item.value === form.status)?.label}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {statuses.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {status}
+                  {applicationStatuses.map((status) => (
+                    <SelectItem key={status.value} value={status.value}>
+                      {status.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
