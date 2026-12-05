@@ -174,7 +174,7 @@ export default function Applications() {
                   <dl className={styles.details}>
                     <div>
                       <dt>Status</dt>
-                      <dd className={styles.status}>{application.status}</dd>
+                      <dd>{applicationStatuses.find(({ value }) => value === application.status)?.label ?? application.status}</dd>
                     </div>
                     <div>
                       <dt>Applied</dt>

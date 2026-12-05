@@ -44,10 +44,6 @@
   @apply mt-1 break-words font-medium;
 }
 
-.status {
-  @apply capitalize;
-}
-
 .footer {
   @apply flex items-center justify-between gap-4;
 }
