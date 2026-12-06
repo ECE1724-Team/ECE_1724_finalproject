@@ -180,7 +180,7 @@ In the screenshots, blue boxes and numbers mark the parts of the page that the t
 
 ### Create an account and sign in
 
-Select **Login** in the navigation bar, switch to **Register**, and enter a name, email and password of at least eight characters. Open the link in the verification email within 15 minutes. It signs you in and takes you to the dashboard. If the email does not arrive or the link has expired, select **Resend verification email** on the confirmation screen; you can request another one every 60 seconds.
+Select **Login** in the navigation bar, switch to **Register**, and enter a name, email and password of at least eight characters. Open the link in the verification email within 15 minutes. It signs you in and takes you to the dashboard. If the email does not arrive or the link has expired, select **Resend verification email**. It appears on the confirmation screen, and on the login page if you sign in before verifying. You can request another email every 60 seconds.
 
 To skip registration, select **Continue with Google** or **Continue with GitHub** under **Or continue with** on the login page. No verification email is needed, but the email must be verified with that provider; on GitHub, this means your primary email. If it matches an account you have already verified, you sign in to that same account.
 
