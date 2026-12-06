@@ -360,15 +360,11 @@ The result should show `pass 225` and `fail 0`. The tests check the following:
 
 ## AI Assistance & Verification (Summary)
 
-<!-- TODO: add any other places where AI helped. -->
+**Where AI helped.** We used AI to explore design options for the copilot, to resolve merge conflicts and configuration problems such as Google and GitHub sign-in, and to draft and review documentation.
 
-**Where AI helped.** We used AI to explore design options for the copilot's architecture, help with debugging and configuration, and draft and review documentation.
+**A limitation we found.** When we asked which technologies the copilot needed, ChatGPT suggested a general stack with retrieval-augmented generation (RAG), guardrails and state management. This did not fit our data, which is only a short resume, a job description and a few fields per application. Instead of retrieval or tool calls, the backend loads all the materials on every turn and assembles the context in a fixed order, compressing only the chat history.
 
-**A limitation we found.** When we asked which technologies the copilot needed, ChatGPT's suggestions included guardrails, state management and RAG. These were too general for our data, which is only a short resume, a job description and a few fields. We skipped RAG and planned to load the materials through tool calls, then dropped that too, because every reply needs all of them.
-
-Instead, the backend builds the context on every turn: system rules, the current materials with version labels, a notice of any changes, a summary of older turns, recent messages, and the new question. Only the history is compressed, never the materials.
-
-**How we verified it.** Automated tests cover the context order, material changes, compression and conversation isolation. We also switched resumes during a live conversation and confirmed that the next reply used the new one. See [ai-session.md](ai-session.md) for details.
+**How we verified it.** Unit and integration tests check the context order, material changes, history compression and conversation isolation. We also switched resumes during a live conversation and confirmed that the next reply used the new one. Details are in [ai-session.md](ai-session.md).
 
 ## Individual Contributions
 
