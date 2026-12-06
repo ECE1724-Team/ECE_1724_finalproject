@@ -176,8 +176,6 @@ The stream can also end early. Selecting **Stop** or closing the page cancels th
 
 ## User Guide
 
-<!-- TODO: add screenshots of Resumes and the AI copilot (they need the R2 and OpenAI settings). -->
-
 In the screenshots, blue boxes and numbers mark the parts of the page that the text describes. They were added to the images to make them easier to follow and do not appear in the app.
 
 ### Create an account and sign in
@@ -196,19 +194,21 @@ The **Account** page shows your details and lets you change your password. An ac
 
 Open **Resumes**, select **Upload a Resume**, enter a name and choose a PDF. Its card shows how many jobs use it and whether its text could be read, with buttons to download or delete the file. Deleting asks for confirmation and tells you how many applications will lose the link.
 
+![Resumes page with Upload a Resume, each card's usage and text status, and its buttons marked](docs/screenshots/02-resumes.png)
+
 ### Add and manage applications
 
 Open **Applications** and select **New Application**. Only the company name and job title are required. Add a job description and choose or upload a resume, since the AI relies on them most. Use **Add interview** for each round.
 
-![New application form with the required fields, resume, job description and interviews marked](docs/screenshots/02-new-application.png)
+![New application form with the required fields, resume, job description and interviews marked](docs/screenshots/03-new-application.png)
 
 To find an application, type part of a company name or job title in the search box, or select a status button. **All** and each status button show how many of your applications they cover, whatever you have searched for. **Sort by** lists the newest first or orders by company name from A to Z.
 
-![Applications page with the search box, Sort by and status buttons marked](docs/screenshots/03-applications.png)
+![Applications page with the search box, Sort by and status buttons marked](docs/screenshots/04-applications.png)
 
 Select a card to open the application. To change its status, choose a new one and select **Update status**. Use **Edit application** for everything else. **Show Application History** lists every status change with its date. An application that has reached **Offer** shows **Offer previously received for this role!**, which stays even after a later change to **Rejected**. **Delete application** permanently removes it with its interviews and AI conversations; the resume stays in your library.
 
-![Application that reached an offer and was later rejected, with its status, offer notice, history and buttons marked](docs/screenshots/04-application-detail.png)
+![Application that reached an offer and was later rejected, with its status, offer notice, history and buttons marked](docs/screenshots/05-application-detail.png)
 
 ### Check progress
 
@@ -221,13 +221,19 @@ The **Dashboard** summarizes your search. The numbers match the screenshot below
 5. **Upcoming interviews**: the next seven days, counted from midnight in your time zone. Select one to open its application.
 6. **Recent applications**: the newest ones. **View all** opens the full list.
 
-![Dashboard with its six sections numbered](docs/screenshots/05-dashboard.png)
+![Dashboard with its six sections numbered](docs/screenshots/06-dashboard.png)
 
 ### Prepare with the AI copilot
 
 Open an application and select **AI Interview Assistant**, or open **AI Copilot** and select **New workspace**. The top of the workspace shows which materials are available. A cross means one is missing, and a warning means a resume could not be read.
 
+![AI Copilot page with New workspace and the workspaces marked](docs/screenshots/07-ai-workspaces.png)
+
 Select **New conversation** and type a message, or select a shortcut such as **HR mock interview**. A shortcut only fills in the text box, so you can edit it before sending. Use **Stop** to end a reply early and **Retry** to ask again. Open **Materials used for this reply** to see what an answer was based on.
+
+![A reply arriving word by word, with the materials, New conversation, the shortcuts and Stop marked](docs/screenshots/08-ai-streaming.png)
+
+![Materials used for this reply, expanded under a finished answer](docs/screenshots/09-ai-materials.png)
 
 If you edit the application or link a different resume, the next answer in any conversation uses the new version.
 
