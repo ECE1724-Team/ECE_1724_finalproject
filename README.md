@@ -12,7 +12,7 @@ Final report for ECE1724, Fall 2026.
 |---|---|---|
 | Rongxin Bi | TODO | TODO |
 | Justin Smith | 1007240870 | justinjames.smith@mail.utoronto.ca |
-| Zishi Yang | 1011782288 | TODO |
+| Zishi Yang | 1011782288 | zishi.yang@mail.utoronto.ca |
 | Jianye Zhou | 1009295638 | jianye.zhou@mail.utoronto.ca |
 
 ## Video Demo
