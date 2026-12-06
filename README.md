@@ -125,11 +125,11 @@ Each application has exactly one AI workspace, which holds any number of convers
 
 **Plain SQL instead of an ORM.** Several operations, such as deleting a resume that applications still link to, need row locks and must succeed or fail as a whole. These were easier to write and review directly in SQL.
 
-**PDF files in R2, everything else in PostgreSQL.** The PDF itself goes to R2, which is built for storing files. Its name, owner and extracted text go to PostgreSQL with the rest of the data. One transaction cannot cover both systems, so deleting a resume first removes the database record and records a cleanup task. A background worker then deletes the file from R2 and tries again later if R2 cannot be reached. The user sees the resume disappear immediately either way.
+**PDF files in R2, everything else in PostgreSQL.** R2 is built for storing files, so only the PDFs go there. One transaction cannot cover both systems, so deleting a resume first removes the database record and records a cleanup task. A background worker then deletes the file from R2 and tries again later if R2 cannot be reached. The user sees the resume disappear immediately either way.
 
-**Resume text extracted once, at upload.** The language model reads text, not PDF files, and reading a PDF is slow. The backend therefore extracts the text once, when the resume is uploaded, and saves it in PostgreSQL. This runs in a separate worker thread so that other requests are not held up. A scanned PDF without readable text is still accepted but marked as having no text, so the copilot tells the user it cannot read that resume instead of guessing its content.
+**Resume text extracted once, at upload.** The language model reads text, not PDF files, and reading a PDF is slow. The backend therefore extracts the text once, when the resume is uploaded, and saves it in PostgreSQL. This runs in a separate worker thread so that other requests are not held up.
 
-**The AI's input is rebuilt on every turn.** A language model keeps no memory between requests; each reply is based only on what is sent with it. Before every reply, the backend assembles the input in a fixed order: the copilot's rules, the current resume text and application details, a note on anything that changed since the last reply, a summary of older messages, the recent messages, and the new question. Because the materials are read again each time, a user who edits the job description or links another resume mid-conversation gets an answer based on the new version, and the note tells the model that earlier advice referred to the old one. We first planned to let the model fetch these materials itself through function calls. It needs them on every turn and they are short, so loading them directly is simpler and the model can never skip them. When a conversation grows long, only the older messages are summarized; the materials are always sent in full.
+**The AI's input is rebuilt on every turn.** A language model keeps no memory between requests; each reply is based only on what is sent with it. Before every reply, the backend assembles the input in a fixed order: the copilot's rules, the current resume text and application details, a note on anything that changed since the last reply, a summary of older messages, the recent messages, and the new question. We first planned to let the model fetch these materials itself through function calls. It needs them on every turn and they are short, so loading them directly is simpler and the model can never skip them.
 
 **Replies streamed with Server-Sent Events.** The reply appears word by word as the model writes it. Data only flows from the server to the browser here, so Server-Sent Events (SSE) are enough, and WebSockets would have added two-way connection handling we do not need. The browser's built-in SSE client can only send GET requests, while the question has to go in the body of a POST request, so the frontend reads the streamed response itself.
 
@@ -288,13 +288,13 @@ Run all remaining commands from this folder.
 
 ### 4. Add the configuration
 
-The backend reads its settings from `backend/.env`. Our email to the TA includes a password-protected archive with this file, named `jobflow.env`. It already has every value the application needs, including the Cloudflare R2 and OpenAI credentials, so nothing needs editing.
-
-Extract `jobflow.env` from the archive into the project folder (the one containing `backend` and `frontend`), then run this command, which moves it into `backend` and renames it to `.env`:
+Extract `jobflow.env` from the archive we emailed into the project folder (the one containing `backend` and `frontend`), then run this command, which moves it to `backend/.env`, where the backend reads its settings:
 
 ```bash
 mv jobflow.env backend/.env
 ```
+
+The file is ready to use and needs no editing. Cloud storage also needs no setup: our R2 bucket already exists, and the file holds its endpoint and access keys.
 
 ### 5. Create the tables
 
@@ -326,15 +326,13 @@ Choose one of the three options below.
 
 #### Option A: Use the demo account (quickest)
 
-1. Check that `SEED_PASSWORD` in `backend/.env` is set. It becomes the account's password and is only read the first time.
-
-2. In a new terminal in the project folder, create the account and its sample data. Running this again resets the data:
+1. In a new terminal in the project folder, create the account and its sample data. Running this again resets the data:
 
    ```bash
    npm run seed --prefix backend
    ```
 
-3. Open <http://localhost:5173/login> and sign in as `avery.whitlock@example.com` with that password. The account has 15 applications, three AI workspaces and the resumes from the `resume` folder.
+2. Open <http://localhost:5173/login> and sign in as `avery.whitlock@example.com`, using the value of `SEED_PASSWORD` in `backend/.env` as the password. The account has 15 applications, three AI workspaces and the resumes from the `resume` folder.
 
 #### Option B: Register your own account (starts empty)
 
@@ -350,11 +348,9 @@ Choose one of the three options below.
 
 #### Option C: Sign in with Google or GitHub (starts empty)
 
-1. Check that the four `GOOGLE_CLIENT_` and `GITHUB_CLIENT_` lines in `backend/.env` are filled in. They come with `jobflow.env`, so the backend you started in step 6 has already read them.
+1. Open <http://localhost:5173/login> and select **Continue with Google** or **Continue with GitHub**.
 
-2. Open <http://localhost:5173/login> and select **Continue with Google** or **Continue with GitHub**.
-
-3. Approve access on the provider's page with an account whose email is verified there; on GitHub, this means your primary email. You are signed in and taken to the dashboard. No verification email is needed. If the email matches an existing verified account, you sign in to that account.
+2. Approve access on the provider's page with an account whose email is verified there; on GitHub, this means your primary email. You are signed in and taken to the dashboard. No verification email is needed. If the email matches an existing verified account, you sign in to that account.
 
 ### 8. Run the automated tests
 
@@ -377,7 +373,7 @@ The result should show `pass 225` and `fail 0`. The tests check the following:
 
 ## Deployment Information
 
-The project is not deployed. It runs locally by following the Development Guide, with R2 and OpenAI as the only remote services.
+The project is not deployed. It runs locally by following the Development Guide, with R2, OpenAI, and Google and GitHub sign-in as the only remote services.
 
 ## AI Assistance & Verification (Summary)
 
