@@ -288,35 +288,13 @@ Run all remaining commands from this folder.
 
 ### 4. Add the configuration
 
-The backend reads its settings from `backend/.env`. If you have already saved our file there under that name, go to step 5.
+The backend reads its settings from `backend/.env`. Our email to the TA includes a password-protected archive with this file, named `jobflow.env`. It already has every value the application needs, including the Cloudflare R2 and OpenAI credentials, so nothing needs editing.
 
-**With the archive from our email**, put `jobflow.env` in the project folder (the one containing `backend` and `frontend`) and run this command, which moves and renames it. Nothing needs editing.
+Extract `jobflow.env` from the archive into the project folder (the one containing `backend` and `frontend`), then run this command, which moves it into `backend` and renames it to `.env`:
 
 ```bash
 mv jobflow.env backend/.env
 ```
-
-**Without the archive**, copy the template:
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-Then open `backend/.env` and fill in these existing lines:
-
-```dotenv
-DATABASE_URL=postgresql://jobflow:jobflow@localhost:5432/jobflow_dev
-TEST_DATABASE_URL=postgresql://jobflow:jobflow@localhost:5432/postgres
-BETTER_AUTH_SECRET=<any random string of at least 32 characters>
-R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
-R2_BUCKET_NAME=<bucket name>
-R2_ACCESS_KEY_ID=<access key>
-R2_SECRET_ACCESS_KEY=<secret key>
-OPENAI_API_KEY=<key>
-SEED_PASSWORD=<at least 8 characters, for the demo account>
-```
-
-For the R2 values, create a private bucket and an API token with **Object Read & Write** permission in the [Cloudflare dashboard](https://dash.cloudflare.com). The [backend README](backend/README.md#local-configuration) describes every variable.
 
 ### 5. Create the tables
 
