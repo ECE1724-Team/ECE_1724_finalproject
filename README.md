@@ -2,20 +2,7 @@
 
 Final report for ECE1724, Fall 2026.
 
-**Contents**
-
-- [Team Information](#team-information)
-- [Video Demo](#video-demo)
-- [Motivation](#motivation)
-- [Objectives](#objectives)
-- [Technical Stack and Architecture](#technical-stack-and-architecture)
-- [Features](#features)
-- [User Guide](#user-guide)
-- [Development Guide](#development-guide)
-- [Deployment Information](#deployment-information)
-- [AI Assistance & Verification (Summary)](#ai-assistance--verification-summary)
-- [Individual Contributions](#individual-contributions)
-- [Lessons Learned and Concluding Remarks](#lessons-learned-and-concluding-remarks)
+[Team Information](#team-information) · [Video Demo](#video-demo) · [Motivation](#motivation) · [Objectives](#objectives) · [Technical Stack and Architecture](#technical-stack-and-architecture) · [Features](#features) · [User Guide](#user-guide) · [Development Guide](#development-guide) · [AI Assistance & Verification (Summary)](#ai-assistance--verification-summary) · [Individual Contributions](#individual-contributions) · [Lessons Learned and Concluding Remarks](#lessons-learned-and-concluding-remarks)
 
 ## Team Information
 
@@ -370,10 +357,6 @@ The result should show `pass 225` and `fail 0`. The tests check the following:
 | Resumes | PDF validation, text extraction, upload, download, deletion and retries after storage failures |
 | AI copilot | Streaming, stopping, retrying, changed materials and separate conversation histories |
 | Database | Migrations up and down, and rollback when an operation fails |
-
-## Deployment Information
-
-The project is not deployed. It runs locally by following the Development Guide, with R2, OpenAI, and Google and GitHub sign-in as the only remote services.
 
 ## AI Assistance & Verification (Summary)
 
