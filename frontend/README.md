@@ -4,7 +4,8 @@ Users can request a password reset from the login screen and choose a new passwo
 emailed link. Reset links expire after 15 minutes; a successful reset revokes existing sessions.
 
 After registration, users can request another verification email from the confirmation screen.
-The resend button has a 30-second cooldown; the backend may enforce a longer rate limit.
+The same option appears when a login attempt reports an unverified email. The resend button has
+a 60-second cooldown.
 
 Login and registration also support Google and GitHub sign-in. Configure each provider's client ID
 and secret on the backend, register its backend callback URL, and add the frontend origin to
