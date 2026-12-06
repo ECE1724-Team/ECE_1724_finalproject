@@ -25,7 +25,7 @@ Final report for ECE1724, Fall 2026.
 |---|---|---|
 | Rongxin Bi | TODO | TODO |
 | Justin Smith | TODO | TODO |
-| Zishi Yang | TODO | TODO |
+| Zishi Yang | 1011782288 | TODO |
 | Jianye Zhou | TODO | TODO |
 
 ## Video Demo
@@ -176,39 +176,70 @@ The stream can also end early. Selecting **Stop** or closing the page cancels th
 
 ## User Guide
 
-<!-- TODO: add screenshots once the frontend is final. -->
+In the screenshots, blue boxes and numbers mark the parts of the page that the text describes. They were added to the images to make them easier to follow and do not appear in the app.
 
 ### Create an account and sign in
 
-Select **Login** in the navigation bar, switch to **Register**, and enter a name, email and password of at least eight characters. Open the link in the verification email within 15 minutes. It signs you in and takes you to the dashboard.
+Select **Login** in the navigation bar, switch to **Register**, and enter a name, email and password of at least eight characters. Open the link in the verification email within 15 minutes. It signs you in and takes you to the dashboard. If the email does not arrive or the link has expired, select **Resend verification email**. It appears on the confirmation screen, and on the login page if you sign in before verifying. You can request another email every 60 seconds.
 
-The **Account** page shows your details and lets you change your password. The sun or moon icon switches between light and dark mode.
+To skip registration, select **Continue with Google** or **Continue with GitHub** under **Or continue with** on the login page. No verification email is needed, but the email must be verified with that provider; on GitHub, this means your primary email. If it matches an account you have already verified, you sign in to that same account.
+
+If you forget your password, select **Forgot password?** on the login page and enter your email. The emailed link is valid for 15 minutes, and only the newest one works. It opens a page where you choose a new password. This signs you out on every device, so sign in again with the new password.
+
+![Login page with Register, Forgot password? and the Google and GitHub buttons marked](docs/screenshots/01-login.png)
+
+The **Account** page shows your details and lets you change your password. An account created through Google or GitHub has no password, so it does not show this form. The sun or moon icon switches between light and dark mode.
 
 ### Upload a resume
 
 Open **Resumes**, select **Upload a Resume**, enter a name and choose a PDF. Its card shows how many jobs use it and whether its text could be read, with buttons to download or delete the file. Deleting asks for confirmation and tells you how many applications will lose the link.
 
+![Resumes page with Upload a Resume, each card's usage and text status, and its buttons marked](docs/screenshots/02-resumes.png)
+
 ### Add and manage applications
 
 Open **Applications** and select **New Application**. Only the company name and job title are required. Add a job description and choose or upload a resume, since the AI relies on them most. Use **Add interview** for each round.
 
-Select a card to open the application. To change its status, choose a new one and select **Update status**. Use **Edit application** for everything else. **Delete application** permanently removes it with its interviews and AI conversations; the resume stays in your library.
+![New application form with the required fields, resume, job description and interviews marked](docs/screenshots/03-new-application.png)
+
+To find an application, type part of a company name or job title in the search box, or select a status button. **All** and each status button show how many of your applications they cover, whatever you have searched for. **Sort by** lists the newest first or orders by company name from A to Z.
+
+![Applications page with the search box, Sort by and status buttons marked](docs/screenshots/04-applications.png)
+
+Select a card to open the application. To change its status, choose a new one and select **Update status**. Use **Edit application** for everything else. **Show Application History** lists every status change with its date. An application that has reached **Offer** shows **Offer previously received for this role!**, which stays even after a later change to **Rejected**. **Delete application** permanently removes it with its interviews and AI conversations; the resume stays in your library.
+
+![Application that reached an offer and was later rejected, with its status, offer notice, history and buttons marked](docs/screenshots/05-application-detail.png)
 
 ### Check progress
 
-The **Dashboard** summarizes everything. Select a status to see the matching applications, or an upcoming interview to open its application.
+The **Dashboard** summarizes your search. The numbers match the screenshot below.
+
+1. **Applications**: the total, including saved and rejected roles.
+2. **Interview sessions**: every interview round you have recorded.
+3. **Offers received**: every application that has reached an offer, including ones later rejected.
+4. **Applications by status**: select a status to see the matching applications.
+5. **Upcoming interviews**: the next seven days, counted from midnight in your time zone. Select one to open its application.
+6. **Recent applications**: the newest ones. **View all** opens the full list.
+
+![Dashboard with its six sections numbered](docs/screenshots/06-dashboard.png)
 
 ### Prepare with the AI copilot
 
 Open an application and select **AI Interview Assistant**, or open **AI Copilot** and select **New workspace**. The top of the workspace shows which materials are available. A cross means one is missing, and a warning means a resume could not be read.
 
+![AI Copilot page with New workspace and the workspaces marked](docs/screenshots/07-ai-workspaces.png)
+
 Select **New conversation** and type a message, or select a shortcut such as **HR mock interview**. A shortcut only fills in the text box, so you can edit it before sending. Use **Stop** to end a reply early and **Retry** to ask again. Open **Materials used for this reply** to see what an answer was based on.
+
+![A reply arriving word by word, with the materials, New conversation, the shortcuts and Stop marked](docs/screenshots/08-ai-streaming.png)
+
+![Materials used for this reply, expanded under a finished answer](docs/screenshots/09-ai-materials.png)
 
 If you edit the application or link a different resume, the next answer in any conversation uses the new version.
 
 ## Development Guide
 
-**Credentials sent to TA.** We emailed the TA a password-protected archive containing a ready-to-use configuration file, `jobflow.env`, with the Cloudflare R2 (cloud storage) and OpenAI credentials. Everything else runs on your machine.
+**Credentials sent to TA.** We emailed the TA a password-protected archive containing a ready-to-use configuration file, `jobflow.env`, with the Cloudflare R2 (cloud storage), OpenAI, and Google and GitHub sign-in credentials. Everything else runs on your machine.
 
 ### 1. Install the tools
 
@@ -291,7 +322,7 @@ The application is now at <http://localhost:5173>.
 
 ### 7. Sign in
 
-Choose one of the two options below.
+Choose one of the three options below.
 
 #### Option A: Use the demo account (quickest)
 
@@ -316,6 +347,14 @@ Choose one of the two options below.
 2. Open <http://localhost:5173/login> and select **Register**. Enter a name, any email address and a password of at least eight characters, then select **Create account**.
 
 3. Open the inbox at <http://localhost:8025> and follow the link in the verification email within 15 minutes. You are signed in and taken to the dashboard.
+
+#### Option C: Sign in with Google or GitHub (starts empty)
+
+1. Check that the four `GOOGLE_CLIENT_` and `GITHUB_CLIENT_` lines in `backend/.env` are filled in. They come with `jobflow.env`, so the backend you started in step 6 has already read them.
+
+2. Open <http://localhost:5173/login> and select **Continue with Google** or **Continue with GitHub**.
+
+3. Approve access on the provider's page with an account whose email is verified there; on GitHub, this means your primary email. You are signed in and taken to the dashboard. No verification email is needed. If the email matches an existing verified account, you sign in to that account.
 
 ### 8. Run the automated tests
 
@@ -344,7 +383,7 @@ The project is not deployed. It runs locally by following the Development Guide,
 
 <!-- TODO: add any other places where AI helped. -->
 
-**Where AI helped.** We used AI to explore the copilot's architecture and to draft and check documentation.
+**Where AI helped.** We used AI to explore design options for the copilot's architecture, help with debugging and configuration, and draft and review documentation.
 
 **A limitation we found.** When we asked which technologies the copilot needed, ChatGPT's suggestions included guardrails, state management and RAG. These were too general for our data, which is only a short resume, a job description and a few fields. We skipped RAG and planned to load the materials through tool calls, then dropped that too, because every reply needs all of them.
 
