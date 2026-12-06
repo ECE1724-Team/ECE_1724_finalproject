@@ -115,25 +115,25 @@ The API is described in an [OpenAPI 3.1 file](docs/endpoints.json). The [require
 
 ### Data model
 
-PostgreSQL holds 19 tables, all created by versioned migrations. Seven belong to authentication: users, sessions, sign-in accounts, email links and rate limits.
+PostgreSQL holds 19 tables, all created by versioned migrations. Seven belong to authentication: users, sessions, sign-in accounts, email links and rate limits. Resume PDFs are stored in R2, while the database keeps each file's name, size and extracted text, plus a queue of files waiting to be removed from R2.
 
 A user owns resumes and applications. An application can link to at most one of the same user's resumes, and a resume can be shared by many applications. Each application has its own interviews, a history of every status change, and a version number that detects conflicting edits.
 
 Each application has exactly one AI workspace, which holds any number of conversations. A conversation stores its messages, each reply attempt with its status, the material snapshots behind every reply, and the summaries of older turns. Deleting an application removes all of this with it.
 
-The PDF files themselves are in R2. The database keeps each file's name, size and extracted text, plus a queue of files waiting to be removed from R2.
-
 ### Main design decisions
 
-**Plain SQL instead of an ORM.** Many operations depend on row locks and transactions. Deleting a resume, for example, must unlink it from every application and queue its file for removal in one step. We found this easier to write and review as SQL, at the cost of more mapping code.
+**Plain SQL instead of an ORM.** Several operations, such as deleting a resume that applications still link to, need row locks and must succeed or fail as a whole. These were easier to write and review directly in SQL.
 
-**Files in R2, records in PostgreSQL.** The PDF is stored in R2, while its name, owner and extracted text are stored in PostgreSQL. The two cannot share a transaction, so a deletion is saved in the database first and a background worker then removes the file, retrying if R2 is unavailable.
+**PDF files in R2, everything else in PostgreSQL.** The PDF itself goes to R2, which is built for storing files. Its name, owner and extracted text go to PostgreSQL with the rest of the data. One transaction cannot cover both systems, so deleting a resume first removes the database record and records a cleanup task. A background worker then deletes the file from R2 and tries again later if R2 cannot be reached. The user sees the resume disappear immediately either way.
 
-**The server loads the AI's materials.** Our first design let the model fetch the resume and job description through function calls. But every turn needs them, they are small, and the version checks have to be reliable. The backend now reads them in one snapshot per turn. This uses more input tokens but avoids an extra model call and the risk that the model skips it.
+**Resume text extracted once, at upload.** The language model reads text, not PDF files, and reading a PDF is slow. The backend therefore extracts the text once, when the resume is uploaded, and saves it in PostgreSQL. This runs in a separate worker thread so that other requests are not held up. A scanned PDF without readable text is still accepted but marked as having no text, so the copilot tells the user it cannot read that resume instead of guessing its content.
 
-**Server-Sent Events over POST.** A reply only flows from server to browser, so SSE was enough and WebSockets would have added connection handling we did not need. The browser's built-in `EventSource` supports only GET, so the client reads the POST response stream itself.
+**The AI's input is rebuilt on every turn.** A language model keeps no memory between requests; each reply is based only on what is sent with it. Before every reply, the backend assembles the input in a fixed order: the copilot's rules, the current resume text and application details, a note on anything that changed since the last reply, a summary of older messages, the recent messages, and the new question. Because the materials are read again each time, a user who edits the job description or links another resume mid-conversation gets an answer based on the new version, and the note tells the model that earlier advice referred to the old one. We first planned to let the model fetch these materials itself through function calls. It needs them on every turn and they are short, so loading them directly is simpler and the model can never skip them. When a conversation grows long, only the older messages are summarized; the materials are always sent in full.
 
-**One backend process.** Recovery of interrupted replies and the cleanup worker both assume a single server. This keeps the design simple, but running several servers would need a lease mechanism.
+**Replies streamed with Server-Sent Events.** The reply appears word by word as the model writes it. Data only flows from the server to the browser here, so Server-Sent Events (SSE) are enough, and WebSockets would have added two-way connection handling we do not need. The browser's built-in SSE client can only send GET requests, while the question has to go in the body of a POST request, so the frontend reads the streamed response itself.
+
+**A single backend process.** Two background tasks assume that only one server is running: the file cleanup worker, and the startup step that marks replies left unfinished by a crash as interrupted. This keeps the design simple. Running several servers would require coordinating which one handles each task.
 
 ## Features
 
